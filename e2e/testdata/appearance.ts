@@ -28,19 +28,19 @@ export const appearanceData = {
 	ownerId: "kilo.shell",
 	/** `DEFAULT_APPEARANCE` in kilo.shell's contracts. */
 	defaults: {
-		source: "dark",
+		source: "light",
 		themeId: "kilo",
 		accentId: "theme",
 		sidebarVibrancy: true,
 		textSizes: { ui: 13, chat: 14 },
 	},
-	// The e2e profile starts on the default Dark theme, whose glass opacity is 80%.
+	// The default Light theme uses 64% glass opacity.
 	sidebarVibrancy: {
 		cssVar: "--shell-glass-opacity",
-		onOpacity: "80%",
+		onOpacity: "64%",
 		offOpacity: "100%",
 		// <html> paints the sidebar colour at that opacity; the alpha is dropped when opaque.
-		translucentBackground: /\/ 0\.8\)$/,
+		translucentBackground: /\/ 0\.64\)$/,
 		opaqueBackground: /^(?:rgb\([^)]*\)|color\(srgb [\d.]+ [\d.]+ [\d.]+\))$/,
 	},
 	textSizeRange: { minPx: 12, maxPx: 18 },
@@ -69,18 +69,17 @@ export type AccentColor = {
 	ringRgb?: string;
 };
 
-/** Settings > Appearance color theme and accent controls, as seen in the default Dark theme. */
+/** Settings > Appearance color theme and accent controls, as seen in the default Light theme. */
 export const colorThemeData = {
 	accentColor: {
-		// The e2e profile starts on Dark, so that card carries the selection ring.
-		selectedThemeCard: "dark",
+		selectedThemeCard: "light",
 		// "Theme" shows a label instead of a colour, so its expected colour (Kilo's own accent) lives
 		// here; the custom accents are read from their swatches.
 		theme: {
 			id: "theme",
 			name: "Theme",
-			rgb: "rgb(237, 237, 237)",
-			ringRgb: "rgb(163, 163, 163)",
+			rgb: "rgb(10, 10, 10)",
+			ringRgb: "rgb(115, 115, 115)",
 		} satisfies AccentColor,
 	},
 } as const;

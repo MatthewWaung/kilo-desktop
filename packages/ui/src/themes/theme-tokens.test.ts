@@ -93,11 +93,11 @@ describe("themeBootstrapScript", () => {
 		return { root, properties, appTheme: head.find((element) => element.id === "app-theme") };
 	}
 
-	it("applies the default dark source and theme when nothing is stored", () => {
-		const { root, appTheme } = runBootstrap({});
+	it("defaults to light even on a dark system when nothing is stored", () => {
+		const { root, appTheme } = runBootstrap({}, { systemDark: true });
 
-		expect(root.dataset.theme).toBe("dark");
-		expect(root.style.colorScheme).toBe("dark");
+		expect(root.dataset.theme).toBeUndefined();
+		expect(root.style.colorScheme).toBe("light");
 		expect(appTheme?.textContent).toBe(".anaconda{}");
 	});
 
@@ -127,7 +127,8 @@ describe("themeBootstrapScript", () => {
 			[APP_THEME_STORAGE_KEY]: JSON.stringify({ themeId: "missing", accentId: "missing" }),
 		});
 
-		expect(root.dataset.theme).toBe("dark");
+		expect(root.dataset.theme).toBeUndefined();
+		expect(root.style.colorScheme).toBe("light");
 		expect(properties.size).toBe(0);
 		expect(appTheme?.textContent).toBe(".anaconda{}");
 	});

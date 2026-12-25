@@ -99,6 +99,7 @@ export function SidebarAccount() {
 		return (
 			<Button
 				type="button"
+				variant={finishSignOut ? "default" : "outline"}
 				className="min-w-0 flex-1"
 				onClick={() => {
 					if (finishSignOut) auth.signOut();

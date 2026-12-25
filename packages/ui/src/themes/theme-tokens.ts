@@ -2,7 +2,7 @@ export const THEME_SOURCES = ["system", "light", "dark"] as const;
 export type ThemeSource = (typeof THEME_SOURCES)[number];
 export type ResolvedColorScheme = "light" | "dark";
 /** Source used until the user picks one; "system" must be an explicit choice. */
-export const DEFAULT_THEME_SOURCE: ThemeSource = "dark";
+export const DEFAULT_THEME_SOURCE: ThemeSource = "light";
 
 /**
  * Accent roles for places the raw accent can be unreadable. Defaults alias the

@@ -34,7 +34,7 @@ describe("appearance (main)", () => {
 		const { appearance, nativeTheme } = await boot();
 
 		expect(appearance.getState()).toEqual(DEFAULT_APPEARANCE);
-		expect(nativeTheme.setSource).toHaveBeenCalledWith({ source: "dark" }, expect.anything());
+		expect(nativeTheme.setSource).toHaveBeenCalledWith({ source: "light" }, expect.anything());
 		expect(nativeTheme.setChrome).toHaveBeenCalledWith(
 			getThemeChrome(DEFAULT_APPEARANCE.themeId),
 			expect.anything(),
@@ -102,11 +102,11 @@ describe("appearance (main)", () => {
 	it("adopts what an earlier version saved, without its persisted flag", async () => {
 		const storage = createMemoryStorage();
 		storage.saved.set("appearance", {
-			preferences: { ...DEFAULT_APPEARANCE, source: "light", persisted: true },
+			preferences: { ...DEFAULT_APPEARANCE, source: "dark", persisted: true },
 		});
 
 		const { appearance } = await boot(storage);
 
-		expect(appearance.getState()).toEqual({ ...DEFAULT_APPEARANCE, source: "light" });
+		expect(appearance.getState()).toEqual({ ...DEFAULT_APPEARANCE, source: "dark" });
 	});
 });

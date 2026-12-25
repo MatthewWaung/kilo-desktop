@@ -9,16 +9,16 @@ describe("appearance", () => {
 		const { main, renderer } = await renderShell();
 		window.location.hash = "#/settings/appearance";
 
-		await page.getByTestId("appearance-theme-light").click();
+		await page.getByTestId("appearance-theme-dark").click();
 
 		await expect
 			.poll(() => main.kernelSdk.domainObjects.get(Appearance)!.getState().source)
-			.toBe("light");
-		await expect.poll(() => document.documentElement.dataset.theme).toBeUndefined();
+			.toBe("dark");
+		await expect.poll(() => document.documentElement.dataset.theme).toBe("dark");
 		await expect
 			.poll(() => renderer.kernelSdk.domainObjects.get(Theme)!.getState().mode)
-			.toBe("light");
-		expect(localStorage.getItem("theme:v1")).toBe("light");
+			.toBe("dark");
+		expect(localStorage.getItem("theme:v1")).toBe("dark");
 	});
 
 	it("follows a change made elsewhere, such as another window", async () => {
@@ -32,21 +32,26 @@ describe("appearance", () => {
 		await expect.poll(() => document.getElementById("app-theme")?.textContent ?? "").not.toBe("");
 	});
 	it("adopts appearance saved locally by an earlier version on first run", async () => {
-		const { main } = await renderShell([], { localAppearance: { "theme:v1": "light" } });
+		const { main } = await renderShell([], { localAppearance: { "theme:v1": "dark" } });
 
 		await expect
 			.poll(() => main.kernelSdk.domainObjects.get(Appearance)!.getState())
-			.toMatchObject({ source: "light" });
+			.toMatchObject({ source: "dark" });
 	});
 
 	it("adopts local appearance only once, and never over a saved choice", async () => {
-		const { main } = await renderShell([], { localAppearance: { "theme:v1": "light" } });
+		const { main } = await renderShell([], { localAppearance: { "theme:v1": "system" } });
 		await expect
 			.poll(() => main.kernelSdk.domainObjects.get(Appearance)!.getState().source)
-			.toBe("light");
-		await main.kernelSdk.domainObjects.get(Appearance)!.methods.update({ source: "dark" });
+			.toBe("system");
+		const preferences = await main.kernelSdk.domainObjects
+			.get(Appearance)!
+			.methods.update({ source: "dark" });
 
 		const again = await renderShell([], {
+			beforeStart: (storage) => {
+				storage.saved.set("appearance", { preferences });
+			},
 			localAppearance: { "theme:v1": "system", "kilo.shell:local-appearance-adopted": "1" },
 		});
 

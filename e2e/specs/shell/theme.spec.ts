@@ -6,17 +6,17 @@ test.describe("Theme @smoke @packaged", () => {
 		await themePage.verifyThemeSurvivesRestart();
 	});
 
-	// Ends on Dark, the default, so the worker's shared theme profile is left as it started.
-	test("syncs native appearance live when switching between Light, System, and Dark", async ({
+	// End on Light to restore the default for the worker's shared profile.
+	test("syncs native appearance live when switching between Dark, System, and Light", async ({
 		appShellPage,
 		themePage,
 	}) => {
 		await appShellPage.verifyShellIsLoaded();
 		await themePage.openAppearanceSettings();
 		for (const source of [
-			themeData.sources.light,
-			themeData.sources.system,
 			themeData.sources.dark,
+			themeData.sources.system,
+			themeData.sources.light,
 		]) {
 			await test.step(`selects ${source}`, async () => {
 				await themePage.selectThemeSource(source);

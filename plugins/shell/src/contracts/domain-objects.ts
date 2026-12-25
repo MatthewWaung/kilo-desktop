@@ -5,8 +5,8 @@ import { DEFAULT_APP_THEME_PREFERENCES } from "@kilo-desktop/ui/themes/app-theme
 import type { TerminalPalette } from "@kilo-desktop/ui/themes/appearance-types";
 import {
 	DEFAULT_TEXT_SIZES,
+	DEFAULT_THEME_SOURCE,
 	THEME_SOURCES,
-	type ThemeSource,
 } from "@kilo-desktop/ui/themes/theme-tokens";
 
 const nothing = z.undefined();
@@ -28,7 +28,7 @@ export const appearancePatchSchema = appearanceStateSchema.partial();
 export type AppearancePatch = z.output<typeof appearancePatchSchema>;
 
 export const DEFAULT_APPEARANCE: AppearanceState = {
-	source: "dark" satisfies ThemeSource,
+	source: DEFAULT_THEME_SOURCE,
 	themeId: DEFAULT_APP_THEME_PREFERENCES.themeId,
 	accentId: DEFAULT_APP_THEME_PREFERENCES.accentId,
 	sidebarVibrancy: true,

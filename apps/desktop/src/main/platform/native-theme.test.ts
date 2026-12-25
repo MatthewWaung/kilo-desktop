@@ -44,11 +44,11 @@ describe("restoreNativeThemeFromPreferences", () => {
 		expect(theme.themeSource).toBe("dark");
 	});
 
-	it("defaults to dark when no preference is stored", () => {
+	it("defaults to light when no preference is stored", () => {
 		const preferences = { themeSource: undefined };
-		const theme = { themeSource: "light" as "system" | "light" | "dark" };
+		const theme = { themeSource: "system" as "system" | "light" | "dark" };
 
 		restoreNativeThemeFromPreferences(preferences as never, theme);
-		expect(theme.themeSource).toBe("dark");
+		expect(theme.themeSource).toBe("light");
 	});
 });
