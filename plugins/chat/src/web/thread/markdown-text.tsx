@@ -24,6 +24,7 @@ import { MermaidCodeBlock, MermaidCodeHeader } from "./mermaid-code-block";
 import { TooltipIconButton } from "./tooltip-icon-button";
 import { useCopyToClipboard } from "./use-copy-to-clipboard";
 import { useShellCopyText } from "./use-shell-copy-text";
+import "./markdown-text.css";
 
 const componentsByLanguage = {
 	mermaid: { CodeHeader: MermaidCodeHeader, SyntaxHighlighter: MermaidCodeBlock },
