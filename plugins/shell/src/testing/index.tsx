@@ -29,7 +29,7 @@ import { CORE_DEFINITIONS } from "@kilo-desktop/plugin-core/contracts";
 import manifest from "../../plugin.json";
 import { expect } from "vitest";
 
-import { Onboarding, Setting, SettingsSection, SHELL_DEFINITIONS } from "../contracts";
+import { Setting, SettingsSection, SHELL_DEFINITIONS } from "../contracts";
 import { createShellMainEntry, type ShellMainOptions } from "../main/entry";
 import { shellWebEntry } from "../web";
 import { settingSectionKey } from "../web/settings/search";
@@ -60,7 +60,7 @@ export interface ShellHostOptions {
 	readonly beforeStart?: (storage: ReturnType<typeof createMemoryStorage>) => void;
 	/** Runs after the kernels start and before the window renders (provide host primitives here). */
 	readonly beforeRender?: (main: MainKernel) => void;
-	/** Show first-run onboarding; by default it is recorded as completed so it stays out of the way. */
+	/** Opt in to the first-run tour. */
 	readonly onboarding?: boolean;
 	/** Flag values, as the build or environment would force them (`kernel/flag:<id>`). */
 	readonly flags?: Readonly<Record<string, FlagValue>>;
@@ -169,7 +169,10 @@ export async function renderShell(
 			{
 				manifest,
 				definitions: SHELL_DEFINITIONS,
-				entry: createShellMainEntry(options.shellMain),
+				entry: createShellMainEntry({
+					showOnboarding: options.onboarding ?? false,
+					...options.shellMain,
+				}),
 			},
 			...everyGuest.map((guest) => registration(guest, guest.main)),
 		],
@@ -183,8 +186,6 @@ export async function renderShell(
 				: { storage: createMemoryStorage(`/data/${pluginId}`) },
 		...(options.pathForFile ? { pathForFile: options.pathForFile } : {}),
 	});
-	if (!options.onboarding)
-		await main.kernelSdk.domainObjects.get(Onboarding)?.methods.complete(undefined);
 	options.beforeRender?.(main);
 	const root = (
 		<KernelProvider kernel={renderer}>

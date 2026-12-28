@@ -33,7 +33,14 @@ async function boot(
 }
 
 describe("onboarding outcome", () => {
-	it("starts unfinished and remembers completion across launches", async () => {
+	it("skips setup by default without writing an outcome to the profile", async () => {
+		const { onboarding, storage } = await boot();
+		expect(onboarding.getState()).toEqual({ outcome: "skipped", version: ONBOARDING_VERSION });
+		expect(storage.saved.get("onboarding")?.onboarding).toEqual({ outcome: null, version: null });
+	});
+
+	it("starts unfinished when explicitly enabled and remembers completion across launches", async () => {
+		vi.stubEnv("KILO_SKIP_ONBOARDING", "0");
 		const storage = createMemoryStorage("/data/kilo.shell");
 		const { onboarding, events } = await boot(storage);
 		expect(onboarding.getState()).toEqual({ outcome: null, version: null });
@@ -68,6 +75,7 @@ describe("onboarding outcome", () => {
 	});
 
 	it("keeps an unversioned origin outcome as version 1, so newer onboarding still shows", async () => {
+		vi.stubEnv("KILO_SKIP_ONBOARDING", "0");
 		const origin = { outcome: "skipped", closedAt: 5 };
 		const { onboarding } = await boot(undefined, () => JSON.stringify(origin));
 
@@ -75,6 +83,7 @@ describe("onboarding outcome", () => {
 	});
 
 	it("tries origin's outcome again next launch when it can't be read", async () => {
+		vi.stubEnv("KILO_SKIP_ONBOARDING", "0");
 		const storage = createMemoryStorage("/data/kilo.shell");
 		const first = await boot(storage, () => {
 			throw new Error("EBUSY");

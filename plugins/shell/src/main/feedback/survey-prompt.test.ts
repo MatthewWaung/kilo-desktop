@@ -112,6 +112,7 @@ async function boot(
 				manifest,
 				definitions: SHELL_DEFINITIONS,
 				entry: createShellMainEntry({
+					showOnboarding: true,
 					surveyPrompt: {
 						campaign: options.campaign ?? CAMPAIGN,
 						showAfterMs: SHOW_AFTER_MS,

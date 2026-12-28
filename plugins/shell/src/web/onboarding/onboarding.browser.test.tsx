@@ -157,6 +157,13 @@ function connectStep(): GuestPlugin & { setConnected(value: boolean): void } {
 }
 
 describe("onboarding", () => {
+	it("opens the home view on a fresh desktop profile without starting the tour", async () => {
+		await renderShell([tourSteps()], { desktop: true, shellWeb: onboardingOnly });
+
+		await expect.element(page.getByTestId("shell-main")).toBeVisible();
+		await expect.element(overlay()).not.toBeInTheDocument();
+	});
+
 	it("walks through the steps in order and remembers completion", async () => {
 		const { outcome } = await renderOnboarding([termsStep(), tourSteps()]);
 

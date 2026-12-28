@@ -1,6 +1,11 @@
 import { mainHost, type KvStore, type PluginSdk } from "@kilo-desktop/kernel";
 
-import { ONBOARDING_VERSION, Onboarding, type OnboardingState } from "../contracts";
+import {
+	isOnboardingFinished,
+	ONBOARDING_VERSION,
+	Onboarding,
+	type OnboardingState,
+} from "../contracts";
 
 const SKIPPED: OnboardingState = { outcome: "skipped", version: ONBOARDING_VERSION };
 
@@ -11,6 +16,8 @@ interface OnboardingStore extends Record<string, unknown> {
 }
 
 export interface OnboardingOptions {
+	/** Opt in to the first-run tour in test hosts. */
+	readonly showOnboarding?: boolean;
 	/** Reads the outcome origin's kilo-ui saved; null when there is none. */
 	readonly readOriginOnboarding?: (sdk: PluginSdk) => string | null;
 	/** Called whenever onboarding is shown, completed, or skipped. */
@@ -22,11 +29,14 @@ export interface OnboardingOptions {
 /**
  * Persists whether onboarding was finished or skipped (kilo.shell's kv). The
  * renderer host decides when to show it; analytics come from the events.
- * `KILO_SKIP_ONBOARDING=1` (packaged e2e) reports it skipped without writing
- * the profile, so the overlay never blocks a test.
+ * Normal launches open home directly. Report a skipped tour for unfinished
+ * profiles without writing an outcome or emitting a user action. Packaged
+ * tests opt in with `KILO_SKIP_ONBOARDING=0` or bypass storage with `1`.
  */
 export function provideOnboarding(sdk: PluginSdk, options: OnboardingOptions = {}): void {
-	const skipForE2e = globalThis.process?.env?.["KILO_SKIP_ONBOARDING"] === "1";
+	const override = globalThis.process?.env?.["KILO_SKIP_ONBOARDING"];
+	const skipForE2e = override === "1";
+	const showOnboarding = options.showOnboarding ?? override === "0";
 	const store = skipForE2e
 		? undefined
 		: mainHost(sdk).storage.kv<OnboardingStore>({
@@ -52,8 +62,9 @@ export function provideOnboarding(sdk: PluginSdk, options: OnboardingOptions = {
 			ctx.emit(outcome, {});
 			options.onEvent?.(outcome === "completed" ? "onboarding-completed" : "onboarding-skipped");
 		}
+		const saved = store?.get("onboarding") ?? SKIPPED;
 		return {
-			initialState: store?.get("onboarding") ?? SKIPPED,
+			initialState: showOnboarding || isOnboardingFinished(saved) ? saved : SKIPPED,
 			methods: {
 				complete: () => record("completed"),
 				skip: () => record("skipped"),

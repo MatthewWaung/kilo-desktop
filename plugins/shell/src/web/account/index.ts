@@ -12,8 +12,7 @@ import { KiloGatewayProviderDisclosure } from "./settings/KiloGatewayProviderCar
  * panel in Settings → AI Providers, and the welcome (terms) and sign-in
  * onboarding steps. The sidebar's account entry (`SidebarAccount`) is drawn
  * by the frame. The onboarding steps need kilo.core: without it there are
- * no terms to accept or account to sign in to, and a required welcome step
- * would cover the app for good, so they are left out.
+ * no terms to accept or account to sign in to.
  */
 export function activateAccount(sdk: PluginSdk): void {
 	sdk.extensions.implement(AccountPanel, "kilo", KiloAccountPanel);

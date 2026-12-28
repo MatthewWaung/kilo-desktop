@@ -211,6 +211,19 @@ describe("sidebar account", () => {
 		return app;
 	}
 
+	it("leaves terms acceptance to the user and allows sign-in afterwards", async () => {
+		const { accept, methods } = await renderSidebar({ termsAccepted: false });
+		const button = page.getByRole("button", { name: "Accept terms" });
+		await expect.element(button).toBeVisible();
+		expect(accept).not.toHaveBeenCalled();
+		expect(methods.signIn).not.toHaveBeenCalled();
+
+		await button.click();
+		await vi.waitFor(() => expect(accept).toHaveBeenCalledWith(KILO_TERMS_VERSION));
+		await expect.element(page.getByTestId("sidebar-kilo-login")).toBeVisible();
+		expect(methods.signIn).not.toHaveBeenCalled();
+	});
+
 	it("offers sign-in and opens Settings → Account to finish it", async () => {
 		const { methods, openSettings } = await renderSidebar();
 

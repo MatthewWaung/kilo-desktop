@@ -67,8 +67,8 @@ function useRequiredStep(steps: readonly Step[]): Step | undefined {
 
 /**
  * First-run onboarding over the whole window, built from `onboarding-step`
- * contributions in priority order. It shows until the current onboarding
- * version is completed or skipped (desktop only). A required step shows
+ * contributions in priority order. Normal launches skip the tour. When the
+ * tour is enabled it runs until completed or skipped (desktop only). A required step shows
  * whenever its condition holds, even after onboarding is done, and can't be
  * dismissed; satisfying it advances the tour, or closes the overlay if the
  * tour wouldn't otherwise show. Escape and "Exit setup" record a skip; the

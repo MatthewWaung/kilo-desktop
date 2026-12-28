@@ -1,6 +1,7 @@
 import { CircleAlertIcon, LogInIcon, LogOutIcon, SettingsIcon, UserIcon } from "lucide-react";
 
-import { useDomainObject } from "@kilo-desktop/kernel/web";
+import { useContextKey, useDomainObject } from "@kilo-desktop/kernel/web";
+import { KILO_TERMS_URL } from "@kilo-desktop/plugin-core/contracts";
 import { Spinner } from "@kilo-desktop/ui/components/spinner";
 import { Avatar, AvatarFallback } from "@kilo-desktop/ui/components/avatar";
 import { Button } from "@kilo-desktop/ui/components/button";
@@ -29,6 +30,7 @@ import {
 	type DeviceSignInStatus,
 } from "./kilo-account";
 import { useKiloAccount } from "./use-kilo-account";
+import { useTermsAcceptance } from "./use-terms-acceptance";
 
 /** Device sign-in statuses where the panel on the Account settings page owns the UI. */
 const ACTIVE_DEVICE_SIGN_IN: readonly DeviceSignInStatus[] = [
@@ -59,6 +61,7 @@ function AccountSkeleton() {
 
 /**
  * The account entry at the foot of the left sidebar, drawn by the frame.
+ * Pending terms take precedence because the account server starts after acceptance.
  * Signed out: one-click Kilo device sign-in (device code shows on the Account
  * settings page; a failed attempt falls back to the Sign in button so retry
  * stays reachable). Signed in: compact avatar/name header with a Sign out item. A
@@ -68,11 +71,40 @@ function AccountSkeleton() {
  */
 export function SidebarAccount() {
 	const navigation = useDomainObject(Navigation);
+	const desktop = useContextKey("kernel/desktop");
+	const terms = useTermsAcceptance();
 	const auth = useKiloAccount();
 	const openSettings = (section?: string) =>
 		void navigation?.methods.openSettings(section ? { section } : {}).catch(() => undefined);
 	const openAccountSettings = () => openSettings(ACCOUNT_SETTINGS_SECTION);
 
+	if (desktop && terms.pending) {
+		return (
+			<div className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs">
+				<p className="text-muted-foreground">
+					To use Kilo, review the{" "}
+					<a href={KILO_TERMS_URL} target="_blank" rel="noreferrer" className="underline">
+						terms of service
+					</a>
+					.
+				</p>
+				{terms.error && (
+					<p role="alert" className="text-destructive">
+						{terms.error}
+					</p>
+				)}
+				<Button
+					type="button"
+					variant="outline"
+					disabled={terms.busy}
+					onClick={() => void terms.accept()}
+					data-qa-id="sidebar-kilo-accept-terms"
+				>
+					Accept terms
+				</Button>
+			</div>
+		);
+	}
 	if (auth.connectionUnavailable) return null;
 	if (auth.isLoading || auth.signedIn === null) return <AccountSkeleton />;
 

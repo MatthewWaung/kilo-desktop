@@ -512,7 +512,7 @@
 					"label": "Welcome",
 					"layout": "splash",
 					"priority": 1000,
-					"required": {
+					"showWhen": {
 						"none": ["kilo.core/termsAccepted"]
 					}
 				},
