@@ -2,6 +2,7 @@ import type { Contribution } from "@kilo-desktop/kernel";
 import { useExtensions } from "@kilo-desktop/kernel/web";
 
 import { SETTINGS_CATEGORY, SettingsCategory, SettingsSection } from "../../contracts";
+import { settingTitle } from "./setting-copy";
 
 export type SettingsSectionContribution = Contribution<typeof SettingsSection>;
 export type SettingsCategoryContribution = Contribution<typeof SettingsCategory>;
@@ -37,7 +38,7 @@ export function groupSettingsSections(
 	return categories.flatMap((category) => {
 		const grouped = byCategory.get(category.key);
 		return grouped
-			? [{ key: category.key, id: category.id, title: category.metadata.title, sections: grouped }]
+			? [{ key: category.key, id: category.id, title: settingTitle(category), sections: grouped }]
 			: [];
 	});
 }

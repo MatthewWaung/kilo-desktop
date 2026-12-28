@@ -3,6 +3,7 @@ import { TriangleAlertIcon } from "lucide-react";
 
 import { KernelDataCollection, KernelOs } from "@kilo-desktop/kernel";
 import { useDomainObject, useDomainObjectState } from "@kilo-desktop/kernel/web";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Alert, AlertDescription, AlertTitle } from "@kilo-desktop/ui/components/alert";
 import { ExternalLink } from "@kilo-desktop/ui/components/external-link";
 import { FieldError } from "@kilo-desktop/ui/components/field";
@@ -56,7 +57,11 @@ export function PrivacySettings() {
 			<div className="flex min-w-0 flex-col gap-4" data-qa-id="privacy-settings">
 				<div className={SUMMARY_CARD_SURFACE}>
 					{choice === undefined ? (
-						<SummaryCard.Row role="status" aria-busy="true" aria-label="Loading privacy settings">
+						<SummaryCard.Row
+							role="status"
+							aria-busy="true"
+							aria-label={uiText("Loading privacy settings", "正在加载隐私设置")}
+						>
 							<SummaryCard.Content>
 								<SummaryCard.Title>
 									<SkeletonText className="w-64" />
@@ -76,12 +81,17 @@ export function PrivacySettings() {
 									<SummaryCard.Content>
 										<SummaryCard.Title>
 											<label htmlFor="privacy-data-collection">
-												Share usage analytics and crash reports
+												{uiText(
+													"Share usage analytics and crash reports",
+													"共享使用统计和崩溃报告",
+												)}
 											</label>
 										</SummaryCard.Title>
 										<SummaryCard.Description className="line-clamp-none">
-											Includes the embedded Kilo service and conda environment manager. Chat,
-											sign-in, and updates still use the network.
+											{uiText(
+												"Includes the embedded Kilo service and conda environment manager. Chat, sign-in, and updates still use the network.",
+												"包括内置的 Kilo 服务和 Conda 环境管理器。聊天、登录和更新仍需联网。",
+											)}
 										</SummaryCard.Description>
 									</SummaryCard.Content>
 									<SummaryCard.Actions>
@@ -103,18 +113,24 @@ export function PrivacySettings() {
 					data-qa-id="privacy-free-models-note"
 				>
 					<TriangleAlertIcon aria-hidden="true" className="text-warning" />
-					<AlertTitle>Data handling for free models</AlertTitle>
+					<AlertTitle>
+						{uiText("Data handling for free models", "免费模型的数据处理方式")}
+					</AlertTitle>
 					<AlertDescription className="text-xs">
-						Free models may route your requests to providers that log prompts and outputs and use
-						them to improve their services. Do not submit personal or confidential data when using
-						free models. Learn more about data handling for free models{" "}
+						{uiText(
+							"Free models may route your requests to providers that log prompts and outputs and use them to improve their services. Do not submit personal or confidential data when using free models. Learn more about data handling for free models ",
+							"免费模型可能将请求转发给会记录提示词和回复的服务商，这些数据可能用于改进服务。使用免费模型时，请勿提交个人信息或机密数据。",
+						)}
 						<ExternalLink
 							href={FREE_MODELS_DATA_HANDLING_URL}
 							onOpen={(url) => void os?.methods.openExternal({ url }).catch(() => undefined)}
 						>
-							here
+							{uiText("here", "了解详情")}
 						</ExternalLink>
-						. You can use the chat model picker filter to exclude free models.
+						{uiText(
+							". You can use the chat model picker filter to exclude free models.",
+							"。你可以在聊天模型选择器中筛除免费模型。",
+						)}
 					</AlertDescription>
 				</Alert>
 			</div>

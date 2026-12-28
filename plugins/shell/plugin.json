@@ -501,6 +501,12 @@
 					"id": "kilo-config"
 				}
 			],
+			"kilo.shell/dialog": [
+				{
+					"id": "morecup",
+					"title": "连接 MoreCup AI"
+				}
+			],
 			"kilo.shell/sidebar-notice": [
 				{
 					"id": "update-ready"

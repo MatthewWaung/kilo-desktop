@@ -3,6 +3,7 @@ import { useAui, useAuiState } from "@assistant-ui/react";
 import { CheckIcon, CopyIcon, DownloadIcon } from "lucide-react";
 import type { FC } from "react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { cn } from "@kilo-desktop/ui/lib/utils";
 
 import type {
@@ -29,7 +30,7 @@ const CopyButton: FC<MessageActionStateProps> = ({ children }) => {
 	const copied = useAuiState((s) => s.message.isCopied);
 	return children({
 		icon: copied ? CopiedIcon : CopyReplyIcon,
-		tooltip: "Copy",
+		ariaLabel: uiText("Copy", "复制"),
 		disabled,
 		run: () => void copy(),
 	});
@@ -45,6 +46,7 @@ const ExportButton: FC<MessageActionStateProps> = ({ children }) => {
 	);
 	return children({
 		icon: DownloadIcon,
+		label: uiText("Export as Markdown", "导出为 Markdown"),
 		disabled: !exportable,
 		run: () => {
 			const content = aui.message().getCopyText();

@@ -21,6 +21,7 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@kilo-desktop/ui/components/empty";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Input } from "@kilo-desktop/ui/components/input";
 import { SavedToast } from "@kilo-desktop/ui/components/reading/saved-toast";
 import { toast } from "@kilo-desktop/ui/components/sonner";
@@ -48,9 +49,9 @@ export const SAVED_VIEW_KEY = "kilo.work-sessions/saved";
 
 type Filter = "all" | "chats" | "text";
 const FILTERS: readonly { value: Filter; label: string }[] = [
-	{ value: "all", label: "All" },
-	{ value: "chats", label: "Chats" },
-	{ value: "text", label: "Text" },
+	{ value: "all", label: uiText("All", "全部") },
+	{ value: "chats", label: uiText("Chats", "聊天") },
+	{ value: "text", label: uiText("Text", "文本") },
 ];
 
 const NO_ITEMS: readonly SavedItem[] = [];
@@ -209,7 +210,7 @@ export const SavedView: FC = () => {
 		toast.custom(
 			(id) => (
 				<SavedToast
-					message="Removed from Saved"
+					message={uiText("Removed from Saved", "已取消收藏")}
 					onUndo={() => void undo(removed)}
 					onClose={() => toast.dismiss(id)}
 					dismissible
@@ -225,9 +226,12 @@ export const SavedView: FC = () => {
 		<div className="flex min-h-0 flex-1 flex-col overflow-y-auto" data-qa-id="saved-view">
 			<div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 py-6">
 				<header className="flex flex-col gap-1">
-					<h1 className="text-lg font-semibold">Saved</h1>
+					<h1 className="text-lg font-semibold">{uiText("Saved", "收藏")}</h1>
 					<p className="text-muted-foreground text-sm">
-						Chats you’ve bookmarked and text you’ve saved, from every session.
+						{uiText(
+							"Chats you’ve bookmarked and text you’ve saved, from every session.",
+							"各个会话中收藏的聊天和文字。",
+						)}
 					</p>
 				</header>
 				<div className="relative">
@@ -238,15 +242,15 @@ export const SavedView: FC = () => {
 					<Input
 						value={query}
 						onChange={(event) => setQuery(event.target.value)}
-						placeholder="Search saved"
-						aria-label="Search saved"
+						placeholder={uiText("Search saved", "搜索收藏")}
+						aria-label={uiText("Search saved", "搜索收藏")}
 						className="pl-8"
 						data-qa-id="saved-search"
 					/>
 				</div>
 				<div
 					role="radiogroup"
-					aria-label="Show"
+					aria-label={uiText("Show", "显示")}
 					className="flex gap-1.5"
 					data-qa-id="saved-filters"
 				>
@@ -278,11 +282,18 @@ export const SavedView: FC = () => {
 							<EmptyMedia variant="icon">
 								<BookmarkIcon aria-hidden="true" />
 							</EmptyMedia>
-							<EmptyTitle>{items.length === 0 ? "Nothing saved yet" : "No matches"}</EmptyTitle>
+							<EmptyTitle>
+								{items.length === 0
+									? uiText("Nothing saved yet", "暂无收藏")
+									: uiText("No matches", "没有匹配的内容")}
+							</EmptyTitle>
 							<EmptyDescription>
 								{items.length === 0
-									? "Select text in a reply and choose Save, or bookmark a chat from its reply."
-									: "Try another search or filter."}
+									? uiText(
+											"Select text in a reply and choose Save, or bookmark a chat from its reply.",
+											"选中回复中的文字并保存，或在回复下方收藏聊天。",
+										)
+									: uiText("Try another search or filter.", "请尝试其他搜索词或筛选条件。")}
 							</EmptyDescription>
 						</EmptyHeader>
 					</Empty>
@@ -392,7 +403,7 @@ const SavedRow: FC<{
 			<span className="absolute top-2 right-2 flex items-center gap-1 opacity-0 transition-opacity group-focus-within/saved:opacity-100 group-hover/saved:opacity-100">
 				<button
 					type="button"
-					aria-label="Remove from Saved"
+					aria-label={uiText("Remove from Saved", "取消收藏")}
 					onClick={onRemove}
 					data-qa-id="saved-row-remove"
 					className="text-muted-foreground hover:text-foreground hover:bg-state-hover focus-visible:ring-ring/50 flex size-6 items-center justify-center rounded outline-none focus-visible:ring-2"

@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type FC } from "react";
 import { createPortal } from "react-dom";
 
 import { useContextKey } from "@kilo-desktop/kernel/web";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Kbd } from "@kilo-desktop/ui/components/kbd";
 import { cn } from "@kilo-desktop/ui/lib/utils";
 
@@ -133,13 +134,13 @@ export const ReadReplyButton: FC<MessageActionStateProps> = ({ children }) => {
 
 	return children({
 		icon: BookOpenIcon,
-		ariaLabel: "Read",
+		ariaLabel: uiText("Read", "阅读"),
 		tooltip: shortcut ? (
 			<>
-				Read <Kbd>{shortcut}</Kbd>
+				{uiText("Read", "阅读")} <Kbd>{shortcut}</Kbd>
 			</>
 		) : (
-			"Read"
+			uiText("Read", "阅读")
 		),
 		hidden,
 		run: enter,

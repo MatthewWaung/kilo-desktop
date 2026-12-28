@@ -4,12 +4,15 @@ import {
 	LOCAL_MODEL_SERVER_PROVIDER_NAME,
 } from "./provider-ids";
 import type { ModelOption, ModelSelectorEffortOption } from "./model-selector";
-import type {
-	GatewayModelDetails,
-	ModelFact,
-	ModelInfo,
-	ModelRef,
-	ModelsState,
+import {
+	connectedMoreCupModels,
+	MORECUP_PROVIDER,
+	modelKey,
+	type GatewayModelDetails,
+	type ModelFact,
+	type ModelInfo,
+	type ModelRef,
+	type ModelsState,
 } from "@kilo-desktop/plugin-core/contracts";
 import { modelCostTier, type ModelCostTier } from "./model-cost";
 
@@ -154,13 +157,25 @@ export interface CatalogAccount {
 	readonly kiloSignInExpired?: boolean;
 }
 
-/**
- * The picker's catalog from kilo.core's models: connected AI providers in
- * the AI Providers page's order, their models with recommendation order,
- * efforts, cost tiers and context windows, each provider's default and the
- * configured model. The gateway's public details come on top
- * (`attachGatewayModelDetails`).
- */
+/** Desktop exposes the preset in order, limited to models reported by the CLI. */
+export function buildMoreCupCatalog(
+	state: Pick<ModelsState, "aiProviders" | "models">,
+): KiloModelCatalog {
+	const aiProviderId = MORECUP_PROVIDER.aiProviderId;
+	const provider = state.aiProviders[aiProviderId];
+	if (!provider?.connected) return { providers: [], models: [], defaults: {}, connected: [] };
+
+	const models = connectedMoreCupModels(state);
+	const defaultModel = models[0];
+	return buildCatalogFromModels({
+		aiProviders: { [aiProviderId]: provider },
+		models: Object.fromEntries(models.map((entry) => [modelKey(entry), entry])),
+		defaults: defaultModel ? { [aiProviderId]: defaultModel.modelId } : {},
+		...(defaultModel ? { configuredModel: defaultModel } : {}),
+	});
+}
+
+/** Connected providers, model metadata and defaults from kilo.core. */
 export function buildCatalogFromModels(
 	state: Pick<ModelsState, "aiProviders" | "models" | "defaults" | "configuredModel">,
 	account: CatalogAccount = {},

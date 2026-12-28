@@ -1,3 +1,4 @@
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { useAui, useAuiState } from "@assistant-ui/react";
 import { PlusIcon } from "lucide-react";
 
@@ -21,7 +22,7 @@ function AttachButton({ children }: ComposerActionStateProps<ComposerActionButto
 	const editing = useAuiState((s) => s.composer.isEditing);
 	return children({
 		icon: PlusIcon,
-		tooltip: "Add attachment",
+		tooltip: uiText("Add attachment", "添加附件"),
 		disabled: !editing,
 		run: () => {
 			const input = document.createElement("input");

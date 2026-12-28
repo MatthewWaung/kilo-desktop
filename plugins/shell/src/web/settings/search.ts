@@ -3,6 +3,7 @@ import { useExtensions } from "@kilo-desktop/kernel/web";
 
 import { Setting } from "../../contracts";
 import type { SettingsSectionContribution } from "./sections";
+import { settingTitle } from "./setting-copy";
 
 export type SettingContribution = Contribution<typeof Setting>;
 
@@ -56,9 +57,11 @@ export function searchSettings(
 	const words = phrase.split(" ");
 	return settings
 		.flatMap((entry, index) => {
-			const title = normalizeSearchText(entry.setting.metadata.title);
+			const title = normalizeSearchText(settingTitle(entry.setting));
 			const fields = [
 				title,
+				normalizeSearchText(settingTitle(entry.section)),
+				normalizeSearchText(entry.setting.metadata.title),
 				normalizeSearchText(entry.section.metadata.title),
 				...entry.setting.metadata.keywords.map(normalizeSearchText),
 			];

@@ -38,6 +38,7 @@ import {
 	useExtensions,
 	useSdk,
 } from "@kilo-desktop/kernel/web";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import { Kbd } from "@kilo-desktop/ui/components/kbd";
 import {
@@ -268,16 +269,21 @@ type VirtualSessionListEntry =
 function filteredEmptyLabel(view: Pick<SessionListView, "status" | "pullRequest">): string | null {
 	const byStatus = view.status !== "all";
 	const byPullRequest = view.pullRequest !== "all";
-	if (byStatus && byPullRequest) return "No matching sessions";
-	if (byStatus) return `No sessions matching "${SESSION_LIST_STATUS_LABELS[view.status]}"`;
-	if (view.pullRequest === "open") return "No sessions with open pull requests";
-	if (byPullRequest) return "No sessions with pull requests";
+	if (byStatus && byPullRequest) return uiText("No matching sessions", "没有匹配的会话");
+	if (byStatus)
+		return uiText(
+			`No sessions matching "${SESSION_LIST_STATUS_LABELS[view.status]}"`,
+			`没有状态为“${SESSION_LIST_STATUS_LABELS[view.status]}”的会话`,
+		);
+	if (view.pullRequest === "open")
+		return uiText("No sessions with open pull requests", "没有包含未关闭拉取请求的会话");
+	if (byPullRequest) return uiText("No sessions with pull requests", "没有包含拉取请求的会话");
 	return null;
 }
 
 /** The note under an empty workspace group or category. */
 function emptySectionLabel(view: Pick<SessionListView, "status" | "pullRequest">): string {
-	return filteredEmptyLabel(view) ?? "No sessions yet";
+	return filteredEmptyLabel(view) ?? uiText("No sessions yet", "暂无会话");
 }
 
 /** Why the whole list is empty, or null when there is nothing to explain. */
@@ -286,10 +292,15 @@ function sessionListEmptyLabel(
 	workspaces: readonly { id: string; name: string }[],
 	grouping: SessionListContributedGrouping | undefined,
 ): string | null {
-	if (view.focus === UNSCOPED_WORKSPACE_FOCUS) return "No sessions outside a workspace";
+	if (view.focus === UNSCOPED_WORKSPACE_FOCUS)
+		return uiText("No sessions outside a workspace", "暂无工作区外的会话");
 	const focusedWorkspace = workspaces.find((workspace) => workspace.id === view.focus);
-	if (focusedWorkspace) return `No sessions in ${focusedWorkspace.name}`;
-	return filteredEmptyLabel(view) ?? (grouping ? `No sessions in ${grouping.title}` : null);
+	if (focusedWorkspace)
+		return uiText(`No sessions in ${focusedWorkspace.name}`, `${focusedWorkspace.name} 中暂无会话`);
+	return (
+		filteredEmptyLabel(view) ??
+		(grouping ? uiText(`No sessions in ${grouping.title}`, `${grouping.title} 中暂无会话`) : null)
+	);
 }
 
 /**
@@ -656,7 +667,7 @@ function SessionListContent() {
 			<SessionListChromeContext value={chrome}>
 				<section
 					className="mb-3 flex shrink-0 flex-col gap-0.5 pt-0.5"
-					aria-label="Session actions"
+					aria-label={uiText("Session actions", "会话操作")}
 					data-qa-id="session-list-navigation"
 				>
 					<SidebarMenu className="gap-0.5">
@@ -676,7 +687,10 @@ function SessionListContent() {
 						</SidebarMenuItem>
 					</SidebarMenu>
 				</section>
-				<section aria-label="Sessions" className="flex min-h-0 min-w-0 flex-1 flex-col">
+				<section
+					aria-label={uiText("Sessions", "会话")}
+					className="flex min-h-0 min-w-0 flex-1 flex-col"
+				>
 					<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 						<div
 							data-qa-id="session-list-grouping-header"
@@ -771,7 +785,7 @@ function SessionListContent() {
 								</span>
 								<DropdownMenu>
 									<MoreActionsTrigger
-										aria-label="Selection actions"
+										aria-label={uiText("Selection actions", "所选会话操作")}
 										data-qa-id="session-list-selection-actions"
 									/>
 									<DropdownMenuContent side="top" align="end">
@@ -820,10 +834,13 @@ function SavedButton({ active }: { active: boolean }) {
 				onClick={() => showSavedPage(sdk, "sidebar")}
 			>
 				<BookmarkIcon />
-				<span>Saved</span>
+				<span>{uiText("Saved", "收藏")}</span>
 			</SidebarMenuButton>
 			{count > 0 ? (
-				<SidebarMenuBadge data-qa-id="session-list-saved-count" aria-label={`${count} saved`}>
+				<SidebarMenuBadge
+					data-qa-id="session-list-saved-count"
+					aria-label={uiText(`${count} saved`, `已收藏 ${count} 项`)}
+				>
 					{count}
 				</SidebarMenuBadge>
 			) : null}
@@ -842,7 +859,7 @@ function NewSessionButton() {
 			onClick={() => startNewWorkSession({ workSessions, window, workspaces })}
 		>
 			<MessageSquareIcon />
-			<span>New session</span>
+			<span>{uiText("New session", "新建会话")}</span>
 		</SidebarMenuButton>
 	);
 }
@@ -863,9 +880,9 @@ const SEARCH_SCOPES = ["all", "chats", "workspaces"] as const;
 type SearchScope = (typeof SEARCH_SCOPES)[number];
 
 const SEARCH_SCOPE_LABELS: Record<SearchScope, string> = {
-	all: "All",
-	chats: "Sessions",
-	workspaces: "Workspaces",
+	all: uiText("All", "全部"),
+	chats: uiText("Sessions", "会话"),
+	workspaces: uiText("Workspaces", "工作区"),
 };
 
 function isSearchScope(value: string | undefined): value is SearchScope {
@@ -873,9 +890,9 @@ function isSearchScope(value: string | undefined): value is SearchScope {
 }
 
 function searchEmptyLabel(scope: SearchScope, emptyQuery: boolean): string {
-	if (!emptyQuery) return "No results.";
-	if (scope !== "workspaces") return "No recent sessions.";
-	return "No workspaces yet.";
+	if (!emptyQuery) return uiText("No results.", "没有搜索结果。");
+	if (scope !== "workspaces") return uiText("No recent sessions.", "暂无最近会话。");
+	return uiText("No workspaces yet.", "暂无工作区。");
 }
 
 function workspacePrimaryFolderLabel(workspace: Workspace): string | null {
@@ -1008,10 +1025,10 @@ const SessionListSearchDialog: FC<
 	const sessionHeading =
 		scope === "all" || archived.length > 0
 			? emptyQuery
-				? "Recent sessions"
-				: "Sessions"
+				? uiText("Recent sessions", "最近会话")
+				: uiText("Sessions", "会话")
 			: undefined;
-	const workspaceHeading = scope === "all" ? "Workspaces" : undefined;
+	const workspaceHeading = scope === "all" ? uiText("Workspaces", "工作区") : undefined;
 
 	const selectSession = (row: SearchRow) => {
 		workSessionSearch.close();
@@ -1025,28 +1042,31 @@ const SessionListSearchDialog: FC<
 	return (
 		<>
 			<SidebarMenuButton
-				aria-label="Search"
+				aria-label={uiText("Search", "搜索")}
 				className="gap-2 rounded-lg"
 				data-qa-id="session-list-search"
 				onClick={workSessionSearch.open}
 			>
 				<SearchIcon />
-				<span>Search</span>
+				<span>{uiText("Search", "搜索")}</span>
 			</SidebarMenuButton>
 			<CommandDialog
 				open={open}
 				onOpenChange={workSessionSearch.set}
-				title="Search"
-				description="Search sessions and workspaces"
+				title={uiText("Search", "搜索")}
+				description={uiText("Search sessions and workspaces", "搜索会话和工作区")}
 				showCloseButton
 				className="top-1/2 -translate-y-1/2 sm:max-w-2xl"
 			>
-				<Command label="Search sessions and workspaces" shouldFilter={false}>
+				<Command
+					label={uiText("Search sessions and workspaces", "搜索会话和工作区")}
+					shouldFilter={false}
+				>
 					<CommandInput
 						value={query}
 						onValueChange={setQuery}
-						placeholder="Search sessions and workspaces"
-						aria-label="Search sessions and workspaces"
+						placeholder={uiText("Search sessions and workspaces", "搜索会话和工作区")}
+						aria-label={uiText("Search sessions and workspaces", "搜索会话和工作区")}
 						data-qa-id="session-search-input"
 						className="pe-10"
 					/>
@@ -1054,7 +1074,7 @@ const SessionListSearchDialog: FC<
 						size="sm"
 						spacing={1}
 						value={[scope]}
-						aria-label="Search in"
+						aria-label={uiText("Search in", "搜索范围")}
 						className="px-4 pt-3 pb-1"
 						onMouseDown={(event) => event.preventDefault()}
 						onValueChange={(value) => {
@@ -1080,7 +1100,7 @@ const SessionListSearchDialog: FC<
 						{archived.length > 0 ? (
 							<>
 								{active.length > 0 ? <CommandSeparator /> : null}
-								<CommandGroup heading="Archived">
+								<CommandGroup heading={uiText("Archived", "已归档")}>
 									{archived.map((row) => (
 										<SearchSessionItem key={row.id} row={row} onSelect={selectSession} />
 									))}
@@ -1213,7 +1233,10 @@ const WorkspaceShelfActions: FC<{
 										type="button"
 										variant="ghost"
 										size="icon-xs"
-										aria-label={`Workspace actions for ${workspace.name}`}
+										aria-label={uiText(
+											`Workspace actions for ${workspace.name}`,
+											`${workspace.name} 的工作区操作`,
+										)}
 										data-qa-id={`session-list-workspace-actions-${workspace.id}`}
 									/>
 								}
@@ -1242,7 +1265,10 @@ const WorkspaceShelfActions: FC<{
 							type="button"
 							variant="ghost"
 							size="icon-xs"
-							aria-label={`New session in ${workspace.name}`}
+							aria-label={uiText(
+								`New session in ${workspace.name}`,
+								`在 ${workspace.name} 中新建会话`,
+							)}
 							data-qa-id={`session-list-workspace-new-${workspace.id}`}
 							onClick={() => onNewSessionInWorkspace(workspace.id)}
 						/>
@@ -1250,7 +1276,7 @@ const WorkspaceShelfActions: FC<{
 				>
 					<PlusIcon aria-hidden className="size-3.5" />
 				</TooltipTrigger>
-				<TooltipContent side="bottom">New session</TooltipContent>
+				<TooltipContent side="bottom">{uiText("New session", "新建会话")}</TooltipContent>
 			</Tooltip>
 		</div>
 	);

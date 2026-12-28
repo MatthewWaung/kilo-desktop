@@ -2,6 +2,7 @@ import { motion, useTransform } from "motion/react";
 
 import type { Contribution } from "@kilo-desktop/kernel";
 import { RenderContribution } from "@kilo-desktop/kernel/web";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { SidebarTrigger, useSidebar } from "@kilo-desktop/ui/components/sidebar";
 
 import type { TopBarAction, TopBarTitle } from "../../contracts";
@@ -13,7 +14,7 @@ function SidebarToggle({ open }: { readonly open: boolean }) {
 			style={{ left: "var(--shell-sidebar-toggle-left)" }}
 		>
 			<SidebarTrigger
-				aria-label="Toggle navigation"
+				aria-label={uiText("Toggle navigation", "展开或收起侧边栏")}
 				aria-pressed={open}
 				data-qa-id="sidebar-nav-toggle"
 				className="[-webkit-app-region:no-drag]"

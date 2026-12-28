@@ -16,16 +16,19 @@ export function useTermsAcceptance(onAccepted?: () => void) {
 	const [error, setError] = useState<string | null>(null);
 
 	const accept = async () => {
-		if (!terms || busy) return;
+		if (!terms || busy) return false;
 		setBusy(true);
 		setError(null);
 		try {
 			await terms.methods.accept({ version: KILO_TERMS_VERSION });
-			onAccepted?.();
 		} catch {
 			setError("Could not save your acceptance. Try again.");
+			setBusy(false);
+			return false;
 		}
 		setBusy(false);
+		onAccepted?.();
+		return true;
 	};
 
 	return { pending, busy, error, accept };

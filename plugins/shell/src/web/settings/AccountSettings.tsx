@@ -1,4 +1,5 @@
 import { RenderContribution, useExtensions } from "@kilo-desktop/kernel/web";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { SettingsPageHeader } from "@kilo-desktop/ui/components/settings-page-header";
 
 import { AccountPanel } from "../../contracts";
@@ -15,7 +16,7 @@ export function AccountSettings() {
 			<SettingsPageHeader />
 			<section
 				className="flex min-w-0 flex-col gap-6"
-				aria-label="Accounts"
+				aria-label={uiText("Accounts", "账户")}
 				data-qa-id="account-rows"
 			>
 				{panels.map((panel) => (
@@ -30,7 +31,7 @@ export function AccountSettings() {
 				))}
 				{panels.length === 0 ? (
 					<p className="text-muted-foreground px-4 text-sm" data-qa-id="account-none">
-						No accounts are available to sign in to.
+						{uiText("No accounts are available to sign in to.", "暂无可登录的账户。")}
 					</p>
 				) : null}
 			</section>

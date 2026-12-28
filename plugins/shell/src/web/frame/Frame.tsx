@@ -11,6 +11,7 @@ import {
 	useExclusive,
 	useExtensions,
 } from "@kilo-desktop/kernel/web";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import { RESIZE_EDGE_INDICATOR_CLASS } from "@kilo-desktop/ui/components/resizable";
 import {
@@ -85,7 +86,7 @@ function SettingsButton() {
 		<Button
 			variant="ghost"
 			size="icon"
-			aria-label="Settings"
+			aria-label={uiText("Settings", "设置")}
 			className="text-muted-foreground shrink-0"
 			nativeButton={false}
 			render={<Link to="/settings" />}
@@ -173,10 +174,10 @@ export function Frame({ children }: { readonly children: ReactNode }) {
 				</SidebarContent>
 				<SidebarFooter
 					role="group"
-					aria-label="Account and settings"
+					aria-label={uiText("Account and settings", "账户和设置")}
 					className="gap-2 pt-[7px] pr-1 pb-2 pl-2.5"
 				>
-					<section aria-label="User controls" className="flex flex-col gap-2">
+					<section aria-label={uiText("User controls", "用户操作")} className="flex flex-col gap-2">
 						<SidebarNotices />
 						{notices.map((notice) => (
 							<RenderContribution key={notice.key} contribution={notice} />

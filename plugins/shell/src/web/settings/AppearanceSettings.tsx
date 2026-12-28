@@ -21,6 +21,7 @@ import {
 	SettingsTarget,
 	useSettingsTarget,
 } from "@kilo-desktop/ui/components/settings-page-header";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import { MarkdownContent } from "@kilo-desktop/ui/components/markdown-content";
 import { SUMMARY_CARD_SURFACE, SummaryCard } from "@kilo-desktop/ui/components/summary-card";
@@ -41,9 +42,9 @@ import { cn } from "@kilo-desktop/ui/lib/utils";
 import { useAppearance } from "./appearance";
 
 const THEME_OPTIONS = [
-	{ value: "light", label: "Light", Icon: SunIcon },
-	{ value: "dark", label: "Dark", Icon: MoonIcon },
-	{ value: "system", label: "System", Icon: MonitorIcon },
+	{ value: "light", label: uiText("Light", "浅色"), Icon: SunIcon },
+	{ value: "dark", label: uiText("Dark", "深色"), Icon: MoonIcon },
+	{ value: "system", label: uiText("System", "跟随系统"), Icon: MonitorIcon },
 ] as const satisfies ReadonlyArray<{
 	value: ThemeSource;
 	label: string;
@@ -70,7 +71,7 @@ export function AppearanceSettings() {
 		<div className="flex min-w-0 flex-col gap-6" data-qa-id="appearance-settings">
 			<SettingsPageHeader />
 			<RadioGroup
-				aria-label="Theme"
+				aria-label={uiText("Theme", "主题")}
 				value={source}
 				onValueChange={(value) => setSource(value as ThemeSource)}
 				className="grid grid-cols-3 gap-4"
@@ -102,10 +103,13 @@ export function AppearanceSettings() {
 					<SummaryCard.Row>
 						<SummaryCard.Content>
 							<SummaryCard.Title>
-								<label htmlFor="color-theme">Color theme</label>
+								<label htmlFor="color-theme">{uiText("Color theme", "配色方案")}</label>
 							</SummaryCard.Title>
 							<SummaryCard.Description>
-								One palette for the app, terminal, and code.
+								{uiText(
+									"One palette for the app, terminal, and code.",
+									"应用、终端和代码使用同一套配色。",
+								)}
 							</SummaryCard.Description>
 						</SummaryCard.Content>
 						<SummaryCard.Actions>
@@ -119,7 +123,7 @@ export function AppearanceSettings() {
 								<SelectTrigger
 									id="color-theme"
 									variant="secondary"
-									aria-label="Color theme"
+									aria-label={uiText("Color theme", "配色方案")}
 									className="w-52"
 									data-qa-id="appearance-color-theme"
 								>
@@ -147,9 +151,14 @@ export function AppearanceSettings() {
 				<SettingsTarget setting="kilo.shell/accent-color">
 					<SummaryCard.Row>
 						<SummaryCard.Content>
-							<SummaryCard.Title id="accent-label">Accent color</SummaryCard.Title>
+							<SummaryCard.Title id="accent-label">
+								{uiText("Accent color", "强调色")}
+							</SummaryCard.Title>
 							<SummaryCard.Description>
-								Use the theme's accent or choose your own.
+								{uiText(
+									"Use the theme's accent or choose your own.",
+									"使用主题默认颜色或自定义颜色。",
+								)}
 							</SummaryCard.Description>
 						</SummaryCard.Content>
 						<SummaryCard.Actions>
@@ -169,7 +178,7 @@ export function AppearanceSettings() {
 										? (resolveAccentColor(lastCustom, resolved) ?? lastCustom)
 										: null,
 									defaultColor: "#3b82f6",
-									label: "Custom color",
+									label: uiText("Custom color", "自定义颜色"),
 									qaId: "appearance-custom-accent",
 								}}
 							/>
@@ -180,10 +189,12 @@ export function AppearanceSettings() {
 					<SummaryCard.Row>
 						<SummaryCard.Content>
 							<SummaryCard.Title>
-								<label htmlFor="sidebar-vibrancy">Sidebar vibrancy</label>
+								<label htmlFor="sidebar-vibrancy">
+									{uiText("Sidebar vibrancy", "侧边栏透明效果")}
+								</label>
 							</SummaryCard.Title>
 							<SummaryCard.Description>
-								Show a translucent sidebar background.
+								{uiText("Show a translucent sidebar background.", "让侧边栏背景半透明。")}
 							</SummaryCard.Description>
 						</SummaryCard.Content>
 						<SummaryCard.Actions>
@@ -197,22 +208,25 @@ export function AppearanceSettings() {
 					</SummaryCard.Row>
 				</SettingsTarget>
 			</section>
-			<SettingsSection title="Text size" headingId="appearance-text-heading">
+			<SettingsSection title={uiText("Text size", "字号")} headingId="appearance-text-heading">
 				<section className={SUMMARY_CARD_SURFACE}>
 					<SettingsTarget setting="kilo.shell/interface-text-size">
 						<TextSizeRow
 							target="ui"
-							title="Interface"
-							accessibleTitle="Interface text size"
-							description="Sidebar, menus, and settings."
+							title={uiText("Interface", "界面")}
+							accessibleTitle={uiText("Interface text size", "界面字号")}
+							description={uiText("Sidebar, menus, and settings.", "侧边栏、菜单和设置。")}
 						/>
 					</SettingsTarget>
 					<SettingsTarget setting="kilo.shell/chat-text-size">
 						<TextSizeRow
 							target="chat"
-							title="Chat"
-							accessibleTitle="Chat text size"
-							description="Messages, the composer, and tool output."
+							title={uiText("Chat", "聊天")}
+							accessibleTitle={uiText("Chat text size", "聊天字号")}
+							description={uiText(
+								"Messages, the composer, and tool output.",
+								"消息、输入框和工具输出。",
+							)}
 						/>
 					</SettingsTarget>
 					<ChatTextPreview />
@@ -251,7 +265,7 @@ function TextSizeRow({
 					type="button"
 					variant="secondary"
 					size="icon-xs"
-					aria-label={`Reset ${accessibleTitle.toLowerCase()}`}
+					aria-label={uiText(`Reset ${accessibleTitle.toLowerCase()}`, `重置${accessibleTitle}`)}
 					className={cn(isDefault && "invisible")}
 					onClick={() => setTextSize(target, DEFAULT_TEXT_SIZES[target])}
 				>
@@ -290,9 +304,11 @@ function TextSizeRow({
 	);
 }
 
-const CHAT_PREVIEW_PROMPT = "How do I rename this branch?";
-const CHAT_PREVIEW_REPLY =
-	"Run `git branch -m new-name` in your terminal. Push with `-u` if the old branch is already on origin.";
+const CHAT_PREVIEW_PROMPT = uiText("How do I rename this branch?", "如何重命名这个分支？");
+const CHAT_PREVIEW_REPLY = uiText(
+	"Run `git branch -m new-name` in your terminal. Push with `-u` if the old branch is already on origin.",
+	"在终端运行 `git branch -m new-name`。如果旧分支已推送到远程仓库，请在推送时加上 `-u`。",
+);
 
 /** Mirrors the chat thread (`messages.tsx`, ChatPaneHost); keep direct `<p>` child for chat-size e2e checks. */
 function ChatTextPreview() {

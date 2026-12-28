@@ -1,13 +1,14 @@
 import { useAuiState } from "@assistant-ui/react";
 import { useEffect, useState, type FC } from "react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Avatar, AvatarFallback, AvatarGroup } from "@kilo-desktop/ui/components/avatar";
 import { cn } from "@kilo-desktop/ui/lib/utils";
 
 import "./assistant-working-indicator.css";
 
-const CONSIDERING_NEXT_STEPS = "Considering next steps";
-const SNAPSHOT_PROGRESS_STATUS = "Initializing snapshot…";
+const CONSIDERING_NEXT_STEPS = uiText("Considering next steps", "正在思考下一步");
+const SNAPSHOT_PROGRESS_STATUS = uiText("Initializing snapshot…", "正在创建快照…");
 /** react-opencode's synthetic data part for a snapshot still being taken. */
 const SNAPSHOT_PROGRESS_PART = "opencode-snapshot-progress";
 const SNAPSHOT_INDICATOR_DELAY_MS = 200;
@@ -25,8 +26,11 @@ function formatElapsedTime(deciseconds: number) {
 
 export function formatTurnDuration(durationMs: number) {
 	const totalSeconds = Math.max(0, Math.floor(durationMs / 1_000));
-	if (totalSeconds < 60) return `${totalSeconds}s`;
-	return `${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`;
+	if (totalSeconds < 60) return uiText(`${totalSeconds}s`, `${totalSeconds} 秒`);
+	return uiText(
+		`${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`,
+		`${Math.floor(totalSeconds / 60)} 分 ${totalSeconds % 60} 秒`,
+	);
 }
 
 const elapsedDecisecondsSince = (startedAt: number) =>
@@ -144,7 +148,8 @@ export const TurnWorkHeader: FC<{ startedAt: number }> = ({ startedAt }) => (
 		data-qa-id="kilo-turn-working"
 	>
 		<span>
-			Working for <WorkingTimer startedAt={startedAt} />
+			{uiText("Working for ", "已用时 ")}
+			<WorkingTimer startedAt={startedAt} />
 		</span>
 	</div>
 );

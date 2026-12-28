@@ -1,3 +1,4 @@
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { FolderOpenIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -80,7 +81,7 @@ function LocalFolderSource({ onCreated, appearance, children }: WorkspaceSourceP
 				),
 			);
 		} catch (reason) {
-			form.setError(errorMessage(reason, "Could not save workspace."));
+			form.setError(errorMessage(reason, uiText("Could not save workspace.", "无法保存工作区。")));
 			// Only a failure unlocks the form: on success the host moves on (closes or
 			// advances) and the form stays locked until then, so it can't be resubmitted.
 			// react-doctor-disable-next-line react-doctor/no-loading-flag-reset-outside-finally
@@ -89,10 +90,13 @@ function LocalFolderSource({ onCreated, appearance, children }: WorkspaceSourceP
 	};
 
 	return children({
-		description: "Use folders on this computer, or make a new one.",
+		description: uiText(
+			"Use folders on this computer, or make a new one.",
+			"使用本机已有的文件夹，或新建一个文件夹。",
+		),
 		busy: pending,
 		primary: {
-			label: pending ? "Saving…" : "Create workspace",
+			label: pending ? uiText("Saving…", "正在保存…") : uiText("Create workspace", "创建工作区"),
 			disabled: !canSubmit,
 			onClick: () => void save(),
 		},

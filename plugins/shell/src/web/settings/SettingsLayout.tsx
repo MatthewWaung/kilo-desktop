@@ -38,6 +38,8 @@ import {
 	writeLastSettingsSection,
 } from "./sections";
 import { useSearchableSettings } from "./search";
+import { sectionDescription, settingTitle } from "./setting-copy";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { SettingsBreadcrumbs } from "./SettingsBreadcrumbs";
 import { SettingsSidebar } from "./SettingsSidebar";
 
@@ -116,7 +118,7 @@ export function SettingsLayout() {
 					}
 					return popup.current;
 				}}
-				aria-label="Settings"
+				aria-label={uiText("Settings", "设置")}
 				showCloseButton={false}
 				data-qa-id="settings-modal"
 				overlayClassName="data-open:animate-none!"
@@ -138,7 +140,7 @@ export function SettingsLayout() {
 								className="bg-border-subtle h-4 w-px shrink-0 peer-empty:hidden"
 							/>
 							<DialogClose
-								aria-label="Close settings"
+								aria-label={uiText("Close settings", "关闭设置")}
 								data-qa-id="settings-close"
 								className="text-muted-foreground hover:text-foreground -mr-1.5"
 								render={<Button variant="ghost" size="icon-sm" />}
@@ -256,12 +258,13 @@ export function SettingsSectionRoute() {
 			</SectionFrame>
 		);
 	}
+	const description = sectionDescription(section);
 	return (
 		<SectionFrame>
 			<SettingsSectionProvider
 				value={{
-					title: section.metadata.title,
-					...(section.metadata.description ? { description: section.metadata.description } : {}),
+					title: settingTitle(section),
+					...(description ? { description } : {}),
 				}}
 			>
 				<SettingsTargetProvider value={target}>

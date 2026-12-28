@@ -1,3 +1,4 @@
+import { isSimplifiedChinese } from "@kilo-desktop/ui/lib/locale";
 import type { Unstable_DirectiveFormatter, Unstable_DirectiveSegment } from "@assistant-ui/react";
 
 import type {
@@ -147,6 +148,13 @@ async function resolveOne(
 
 /** "Send a message, @ to mention files, or / for commands…", for the installed sources. */
 export function composerPlaceholder(sources: readonly MentionSource[]): string {
+	if (isSimplifiedChinese()) {
+		const hints = sources.map(({ trigger, title }) => {
+			const name = title === "Files" ? "文件" : title === "Notes" ? "笔记" : title;
+			return `用 ${trigger} 引用${name}`;
+		});
+		return ["输入消息", ...hints, "用 / 调用命令…"].join("，");
+	}
 	const mentions = sources.map(
 		(source) => `${source.trigger} to mention ${source.title.toLocaleLowerCase()}`,
 	);

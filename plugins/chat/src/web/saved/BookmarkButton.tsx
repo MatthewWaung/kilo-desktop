@@ -3,6 +3,7 @@ import { BookmarkIcon } from "lucide-react";
 import type { FC } from "react";
 
 import { useKernel } from "@kilo-desktop/kernel/web";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { cn } from "@kilo-desktop/ui/lib/utils";
 
 import type { IconComponent, MessageActionStateProps } from "../../contracts";
@@ -36,7 +37,9 @@ export const BookmarkButton: FC<MessageActionStateProps> = ({ children }) => {
 	const bookmark = items.find((item) => item.source === CHAT_BOOKMARK_SOURCE);
 	if (!layer || !lastReply) return children({ hidden: true });
 	const { saved, showToast } = layer;
-	const label = bookmark ? "Remove bookmark" : "Bookmark chat";
+	const label = bookmark
+		? uiText("Remove bookmark", "取消收藏")
+		: uiText("Bookmark chat", "收藏聊天");
 
 	const toggle = async () => {
 		if (bookmark) {

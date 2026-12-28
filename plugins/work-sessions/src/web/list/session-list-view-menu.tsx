@@ -1,3 +1,4 @@
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import {
 	DropdownMenu,
@@ -84,7 +85,7 @@ export const SessionListViewMenu: FC<{
 						type="button"
 						variant="ghost"
 						size="icon-xs"
-						aria-label="Session list options"
+						aria-label={uiText("Session list options", "会话列表选项")}
 						data-qa-id="session-list-view-menu"
 						data-active={customized || undefined}
 						className="text-muted-foreground shrink-0 rounded-md"
@@ -100,7 +101,7 @@ export const SessionListViewMenu: FC<{
 			>
 				<DropdownMenuGroup>
 					<DropdownMenuSub>
-						<SessionListSubTrigger label="Grouping" value={groupingLabel} />
+						<SessionListSubTrigger label={uiText("Grouping", "分组")} value={groupingLabel} />
 						<DropdownMenuSubContent>
 							<DropdownMenuRadioGroup
 								value={grouping}
@@ -120,7 +121,7 @@ export const SessionListViewMenu: FC<{
 					{contributed ? null : (
 						<DropdownMenuSub>
 							<SessionListSubTrigger
-								label="Ordering"
+								label={uiText("Ordering", "排序")}
 								value={SESSION_LIST_ORDERING_LABELS[view.ordering]}
 							/>
 							<DropdownMenuSubContent>
@@ -140,7 +141,9 @@ export const SessionListViewMenu: FC<{
 						</DropdownMenuSub>
 					)}
 					<DropdownMenuSub>
-						<DropdownMenuSubTrigger className="w-full">Show</DropdownMenuSubTrigger>
+						<DropdownMenuSubTrigger className="w-full">
+							{uiText("Show", "显示")}
+						</DropdownMenuSubTrigger>
 						<DropdownMenuSubContent>
 							<DropdownMenuGroup>
 								{SESSION_LIST_SHOW_FIELDS.map((field) => (
@@ -163,9 +166,12 @@ export const SessionListViewMenu: FC<{
 				</DropdownMenuGroup>
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
-					<DropdownMenuLabel>Filters</DropdownMenuLabel>
+					<DropdownMenuLabel>{uiText("Filters", "筛选")}</DropdownMenuLabel>
 					<DropdownMenuSub>
-						<SessionListSubTrigger label="Status" value={SESSION_LIST_STATUS_LABELS[view.status]} />
+						<SessionListSubTrigger
+							label={uiText("Status", "状态")}
+							value={SESSION_LIST_STATUS_LABELS[view.status]}
+						/>
 						<DropdownMenuSubContent>
 							<DropdownMenuRadioGroup
 								value={view.status}
@@ -184,7 +190,7 @@ export const SessionListViewMenu: FC<{
 					{pullRequestFilterAvailable ? (
 						<DropdownMenuSub>
 							<SessionListSubTrigger
-								label="Pull request"
+								label={uiText("Pull request", "拉取请求")}
 								value={SESSION_LIST_PULL_REQUEST_LABELS[view.pullRequest]}
 							/>
 							<DropdownMenuSubContent>
@@ -212,9 +218,13 @@ export const SessionListViewMenu: FC<{
 						disabled={!canCollapse}
 						onClick={allCollapsed ? onExpandAll : onCollapseAll}
 					>
-						{allCollapsed ? "Expand All" : "Collapse All"}
+						{allCollapsed ? uiText("Expand All", "全部展开") : uiText("Collapse All", "全部收起")}
 					</DropdownMenuItem>
-					{customized ? <DropdownMenuItem onClick={onReset}>Reset view</DropdownMenuItem> : null}
+					{customized ? (
+						<DropdownMenuItem onClick={onReset}>
+							{uiText("Reset view", "重置视图")}
+						</DropdownMenuItem>
+					) : null}
 				</DropdownMenuGroup>
 			</DropdownMenuContent>
 		</DropdownMenu>

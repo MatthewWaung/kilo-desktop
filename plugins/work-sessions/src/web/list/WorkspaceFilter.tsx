@@ -6,6 +6,7 @@ import {
 	TriangleAlertIcon,
 } from "lucide-react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kilo-desktop/ui/components/tooltip";
 import {
@@ -16,7 +17,7 @@ import {
 	WorkspacePickerTrigger,
 } from "@kilo-desktop/ui/components/workspace-picker";
 
-const EMPTY_LABEL = "All workspaces";
+const EMPTY_LABEL = uiText("All workspaces", "全部工作区");
 
 /** The session list's workspace focus: `null` is "All workspaces"; `unscopedValue` is "No workspace". */
 export function WorkspaceFilter({
@@ -53,7 +54,7 @@ function WorkspaceFilterTrigger() {
 	return (
 		<div className="flex min-w-0 flex-1 items-center gap-0.5">
 			<WorkspacePickerTrigger
-				aria-label="Filter by workspace"
+				aria-label={uiText("Filter by workspace", "按工作区筛选")}
 				render={
 					<Button
 						type="button"
@@ -89,7 +90,12 @@ function WorkspaceFilterTrigger() {
 					>
 						<TriangleAlertIcon aria-hidden />
 					</TooltipTrigger>
-					<TooltipContent>Open workspace settings to fix unavailable folders.</TooltipContent>
+					<TooltipContent>
+						{uiText(
+							"Open workspace settings to fix unavailable folders.",
+							"打开工作区设置，修复不可用的文件夹。",
+						)}
+					</TooltipContent>
 				</Tooltip>
 			) : null}
 		</div>

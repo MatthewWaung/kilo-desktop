@@ -7,6 +7,7 @@ import {
 	useDomainObjectState,
 	useExtensions,
 } from "@kilo-desktop/kernel/web";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { ProgressOverlay } from "@kilo-desktop/ui/components/progress-overlay";
 import { useWorkspacePickerSource } from "@kilo-desktop/ui/components/workspace-picker";
 import { useLatestRef } from "@kilo-desktop/ui/hooks/use-latest-ref";
@@ -206,7 +207,7 @@ function LocationRow({
 	return (
 		<div data-qa-id="launcher-location" className="@container flex w-full justify-center">
 			<LocationCapsule>
-				<LocationField label="Workspace">
+				<LocationField label={uiText("Workspace", "工作区")}>
 					<WorkspaceChip disabled={starting} />
 				</LocationField>
 				<IsolationRow

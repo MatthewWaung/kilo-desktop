@@ -1,3 +1,4 @@
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { useLatestRef } from "@kilo-desktop/ui/hooks/use-latest-ref";
 import { cn } from "@kilo-desktop/ui/lib/utils";
 import { useAui, useAuiState } from "@assistant-ui/react";
@@ -61,7 +62,7 @@ type KiloLexicalComposerInputProps = {
 export const KiloLexicalComposerInput: FC<KiloLexicalComposerInputProps> = ({
 	ref,
 	formatter,
-	placeholder = "Send a message or / for commands…",
+	placeholder = uiText("Send a message or / for commands…", "输入消息，或用 / 调用命令…"),
 	disabled = false,
 	cancelOnEscape,
 	submitMode,
@@ -69,7 +70,7 @@ export const KiloLexicalComposerInput: FC<KiloLexicalComposerInputProps> = ({
 	onEnter,
 	onSubmitEnter,
 	style,
-	label = "Message input",
+	label = uiText("Message input", "消息输入框"),
 	qaId = "kilo-composer-input",
 	autoFocus,
 }) => {
@@ -88,7 +89,7 @@ export const KiloLexicalComposerInput: FC<KiloLexicalComposerInputProps> = ({
 			ref={attachInput}
 			formatter={formatter}
 			directiveChip={KiloDirectiveChip}
-			placeholder={slowToOpen ? "Loading chat…" : placeholder}
+			placeholder={slowToOpen ? uiText("Loading chat…", "正在加载聊天…") : placeholder}
 			cancelOnEscape={cancelOnEscape}
 			submitMode={submitMode}
 			aria-label={label}

@@ -2,6 +2,7 @@ import { CircleAlertIcon, LogInIcon, LogOutIcon, SettingsIcon, UserIcon } from "
 
 import { useContextKey, useDomainObject } from "@kilo-desktop/kernel/web";
 import { KILO_TERMS_URL } from "@kilo-desktop/plugin-core/contracts";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Spinner } from "@kilo-desktop/ui/components/spinner";
 import { Avatar, AvatarFallback } from "@kilo-desktop/ui/components/avatar";
 import { Button } from "@kilo-desktop/ui/components/button";
@@ -48,7 +49,7 @@ function AccountSkeleton() {
 					className="flex h-8 min-w-0 items-center gap-2 px-2"
 					data-qa-id="sidebar-kilo-account-loading"
 					role="status"
-					aria-label="Loading account"
+					aria-label={uiText("Loading account", "正在加载账户")}
 					aria-busy="true"
 				>
 					<Skeleton className="size-[22px] shrink-0 rounded-full" />
@@ -82,15 +83,15 @@ export function SidebarAccount() {
 		return (
 			<div className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs">
 				<p className="text-muted-foreground">
-					To use Kilo, review the{" "}
+					{uiText("To use Kilo, review the ", "使用 Kilo 前，请阅读")}
 					<a href={KILO_TERMS_URL} target="_blank" rel="noreferrer" className="underline">
-						terms of service
+						{uiText("terms of service", "服务条款")}
 					</a>
-					.
+					{uiText(".", "。")}
 				</p>
 				{terms.error && (
 					<p role="alert" className="text-destructive">
-						{terms.error}
+						{uiText(terms.error, "无法保存条款确认记录，请重试。")}
 					</p>
 				)}
 				<Button
@@ -100,7 +101,7 @@ export function SidebarAccount() {
 					onClick={() => void terms.accept()}
 					data-qa-id="sidebar-kilo-accept-terms"
 				>
-					Accept terms
+					{uiText("Accept terms", "接受条款")}
 				</Button>
 			</div>
 		);
@@ -118,7 +119,7 @@ export function SidebarAccount() {
 				data-qa-id="sidebar-kilo-signing-in"
 			>
 				<Spinner data-icon="inline-start" aria-hidden="true" />
-				Signing in…
+				{uiText("Signing in…", "正在登录…")}
 			</Button>
 		);
 	}
@@ -152,7 +153,13 @@ export function SidebarAccount() {
 				) : (
 					<LogInIcon data-icon="inline-start" />
 				)}
-				{fenced ? "Retry sign out" : expired ? "Sign out" : reconnect ? "Reconnect" : "Sign in"}
+				{fenced
+					? uiText("Retry sign out", "重试退出")
+					: expired
+						? uiText("Sign out", "退出登录")
+						: reconnect
+							? uiText("Reconnect", "重新连接")
+							: uiText("Sign in", "登录")}
 			</Button>
 		);
 	}
@@ -173,7 +180,7 @@ export function SidebarAccount() {
 				data-qa-id="sidebar-kilo-profile-error"
 			>
 				<CircleAlertIcon data-icon="inline-start" />
-				Account unavailable
+				{uiText("Account unavailable", "账户暂不可用")}
 			</Button>
 		);
 	}
@@ -193,7 +200,7 @@ export function SidebarAccount() {
 				data-qa-id="sidebar-kilo-authorizing-org"
 			>
 				<Spinner data-icon="inline-start" aria-hidden="true" />
-				Authorizing org…
+				{uiText("Authorizing org…", "正在授权组织…")}
 			</Button>
 		);
 	}
@@ -209,7 +216,9 @@ export function SidebarAccount() {
 				data-qa-id="sidebar-kilo-org-required"
 			>
 				<CircleAlertIcon data-icon="inline-start" />
-				{orgAccess.status === "blocked" ? "Org access blocked" : "Authorize org"}
+				{orgAccess.status === "blocked"
+					? uiText("Org access blocked", "组织访问受限")
+					: uiText("Authorize org", "授权组织")}
 			</Button>
 		);
 	}
@@ -264,11 +273,11 @@ export function SidebarAccount() {
 						<DropdownMenuGroup>
 							<DropdownMenuItem onClick={() => openSettings()} data-qa-id="sidebar-kilo-settings">
 								<SettingsIcon />
-								Settings
+								{uiText("Settings", "设置")}
 							</DropdownMenuItem>
 							<DropdownMenuItem onClick={auth.signOut} data-qa-id="sidebar-kilo-logout">
 								<LogOutIcon />
-								Sign out
+								{uiText("Sign out", "退出登录")}
 							</DropdownMenuItem>
 						</DropdownMenuGroup>
 					</DropdownMenuContent>

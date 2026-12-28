@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Kbd, KbdGroup } from "@kilo-desktop/ui/components/kbd";
 import { Spinner } from "@kilo-desktop/ui/components/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kilo-desktop/ui/components/tooltip";
@@ -35,6 +36,13 @@ function ShortcutKeys({ commandId }: { readonly commandId: string | undefined })
 	);
 }
 
+const toolTitles: Readonly<Record<string, string>> = {
+	"kilo.terminal/terminal": "终端",
+	"kilo.notebook/notebook": "笔记本",
+	"kilo.browser/browser": "浏览器",
+	"kilo.files/files": "文件",
+};
+
 /** One tool: its icon, title and open shortcut (which also starts it from this page); what it does is the tooltip. */
 function ToolTile({
 	kind,
@@ -63,7 +71,9 @@ function ToolTile({
 			) : (
 				<kind.Icon className="size-3.5 shrink-0" />
 			)}
-			<span className="whitespace-nowrap">{kind.title}</span>
+			<span className="whitespace-nowrap">
+				{uiText(kind.title, toolTitles[kind.id] ?? kind.title)}
+			</span>
 			<ShortcutKeys commandId={kind.openCommand} />
 		</button>
 	);

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { CircleAlertIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 
 import type { AiProvider, CustomAiProvider } from "@kilo-desktop/plugin-core/contracts";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Alert, AlertAction, AlertTitle } from "@kilo-desktop/ui/components/alert";
 import {
 	AlertDialog,
@@ -184,7 +185,7 @@ export function AiProviderList({ hiddenAiProviderIds, featured }: AiProviderList
 						data-qa-id="kilo-providers-add-provider"
 					>
 						<PlusIcon data-icon="inline-start" />
-						Add AI Provider
+						{uiText("Add AI Provider", "添加 AI 服务商")}
 					</Button>
 				</SettingsTarget>
 			}
@@ -192,7 +193,7 @@ export function AiProviderList({ hiddenAiProviderIds, featured }: AiProviderList
 			{featured || loading || listed.length > 0 ? (
 				<section
 					className={PROVIDER_PANEL_CLASS}
-					aria-label="Providers"
+					aria-label={uiText("Providers", "服务商")}
 					aria-busy={loading || undefined}
 					data-qa-id="kilo-providers-inventory"
 				>
@@ -236,7 +237,7 @@ export function AiProviderList({ hiddenAiProviderIds, featured }: AiProviderList
 
 			{loading ? (
 				<span role="status" className="sr-only" data-qa-id="kilo-providers-loading">
-					Loading providers
+					{uiText("Loading providers", "正在加载服务商")}
 				</span>
 			) : null}
 
@@ -254,7 +255,7 @@ export function AiProviderList({ hiddenAiProviderIds, featured }: AiProviderList
 								data-qa-id="kilo-providers-retry"
 							>
 								<RefreshCwIcon data-icon="inline-start" />
-								Try again
+								{uiText("Try again", "重试")}
 							</Button>
 						</AlertAction>
 					) : null}
@@ -300,13 +301,23 @@ export function AiProviderList({ hiddenAiProviderIds, featured }: AiProviderList
 			>
 				<AlertDialogContent data-qa-id="kilo-providers-remove-dialog">
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete {removeProvider?.name ?? "provider"}?</AlertDialogTitle>
+						<AlertDialogTitle>
+							{uiText(
+								`Delete ${removeProvider?.name ?? "provider"}?`,
+								`删除 ${removeProvider?.name ?? "服务商"}？`,
+							)}
+						</AlertDialogTitle>
 						<AlertDialogDescription>
-							This deletes its endpoint, models, headers, and stored API key.
+							{uiText(
+								"This deletes its endpoint, models, headers, and stored API key.",
+								"将删除此服务商的接口地址、模型、请求头和已保存的 API Key。",
+							)}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogCancel disabled={providers.pending}>Cancel</AlertDialogCancel>
+						<AlertDialogCancel disabled={providers.pending}>
+							{uiText("Cancel", "取消")}
+						</AlertDialogCancel>
 						<AlertDialogAction
 							variant="destructive"
 							disabled={providers.pending}
@@ -319,7 +330,9 @@ export function AiProviderList({ hiddenAiProviderIds, featured }: AiProviderList
 							}}
 						>
 							{providers.pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-							{providers.pending ? "Deleting…" : "Delete AI provider"}
+							{providers.pending
+								? uiText("Deleting…", "正在删除…")
+								: uiText("Delete AI provider", "删除 AI 服务商")}
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

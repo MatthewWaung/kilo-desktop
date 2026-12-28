@@ -15,6 +15,7 @@ import type {
 	CustomAiProvider,
 } from "@kilo-desktop/plugin-core/contracts";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import {
 	Dialog,
@@ -179,7 +180,7 @@ export function AddProviderDialog({
 				) : (
 					<>
 						<DialogHeader>
-							<DialogTitle>Add AI Provider</DialogTitle>
+							<DialogTitle>{uiText("Add AI Provider", "添加 AI 服务商")}</DialogTitle>
 							<DialogDescription>
 								Choose a provider to connect, or configure a custom endpoint.
 							</DialogDescription>
@@ -188,7 +189,9 @@ export function AddProviderDialog({
 						<div className="flex min-h-0 flex-col gap-3">
 							{!isSearching && recommended.length > 0 ? (
 								<div className="flex flex-col gap-2" data-qa-id="kilo-providers-add-recommended">
-									<p className="text-muted-foreground text-xs font-medium">Recommended</p>
+									<p className="text-muted-foreground text-xs font-medium">
+										{uiText("Recommended", "推荐")}
+									</p>
 									<ItemGroup className="grid gap-2 sm:grid-cols-2">
 										{recommended.map((provider) => (
 											<RecommendedProviderItem
@@ -206,7 +209,9 @@ export function AddProviderDialog({
 								<div className="flex items-center gap-3 pt-1">
 									<Separator className="flex-1" />
 									<span className="text-muted-foreground shrink-0 text-xs">
-										{other.length > 0 ? "Or choose from all providers" : "Or add a custom provider"}
+										{other.length > 0
+											? uiText("Or choose from all providers", "或从全部服务商中选择")
+											: uiText("Or add a custom provider", "或添加自定义服务商")}
 									</span>
 									<Separator className="flex-1" />
 								</div>
@@ -219,8 +224,8 @@ export function AddProviderDialog({
 									</InputGroupAddon>
 									<InputGroupInput
 										value={search}
-										placeholder="Search providers..."
-										aria-label="Search providers"
+										placeholder={uiText("Search providers...", "搜索服务商…")}
+										aria-label={uiText("Search providers", "搜索服务商")}
 										disabled={pending}
 										data-qa-id="kilo-providers-add-search"
 										onChange={(event) => setSearch(event.target.value)}
@@ -230,7 +235,7 @@ export function AddProviderDialog({
 											<InputGroupButton
 												type="button"
 												size="icon-xs"
-												aria-label="Clear search"
+												aria-label={uiText("Clear search", "清空搜索")}
 												onClick={() => setSearch("")}
 											>
 												<XIcon />
@@ -246,7 +251,7 @@ export function AddProviderDialog({
 									data-qa-id="kilo-providers-add-custom"
 								>
 									<PlusIcon data-icon="inline-start" />
-									Custom provider
+									{uiText("Custom provider", "自定义服务商")}
 								</Button>
 							</div>
 
@@ -269,7 +274,7 @@ export function AddProviderDialog({
 										</p>
 										<Button type="button" variant="secondary" size="sm" onClick={openCustom}>
 											<PlusIcon data-icon="inline-start" />
-											Configure custom provider
+											{uiText("Configure custom provider", "配置自定义服务商")}
 										</Button>
 									</div>
 								)
@@ -278,7 +283,7 @@ export function AddProviderDialog({
 
 						<DialogFooter>
 							<Button type="button" variant="secondary" onClick={() => changeOpen(false)}>
-								Cancel
+								{uiText("Cancel", "取消")}
 							</Button>
 						</DialogFooter>
 					</>

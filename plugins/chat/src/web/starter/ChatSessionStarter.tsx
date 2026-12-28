@@ -2,8 +2,15 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useRef, type FC } from "react";
 
 import type { DomainObjectState } from "@kilo-desktop/kernel";
-import { useDomainObject, useDomainObjectState } from "@kilo-desktop/kernel/web";
-import { Chats } from "@kilo-desktop/plugin-core/contracts";
+import { useContextKey, useDomainObject, useDomainObjectState } from "@kilo-desktop/kernel/web";
+import {
+	Chats,
+	Models,
+	connectedMoreCupModels,
+	type ModelsState,
+} from "@kilo-desktop/plugin-core/contracts";
+import { MORECUP_SETUP_DIALOG, Navigation } from "@kilo-desktop/plugin-shell/contracts";
+import { Button } from "@kilo-desktop/ui/components/button";
 import {
 	Panes,
 	WorkSessions,
@@ -64,6 +71,7 @@ function StarterComposer() {
 }
 
 const selectWorkspaces = (state: DomainObjectState<typeof Workspaces>) => state.workspaces;
+const needsConnection = (state: ModelsState) => connectedMoreCupModels(state).length === 0;
 
 function workspaceFolders(
 	workspaces: DomainObjectState<typeof Workspaces>["workspaces"] | undefined,
@@ -104,6 +112,9 @@ function ChatSessionStarter({
 	const workSessions = useDomainObject(WorkSessions);
 	const panes = useDomainObject(Panes);
 	const workspaces = useDomainObjectState(Workspaces, selectWorkspaces);
+	const desktop = useContextKey("kernel/desktop");
+	const navigation = useDomainObject(Navigation);
+	const connect = useDomainObjectState(Models, needsConnection);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const latestStart = useLatestRef(start);
 	const started = useRef<StartedWorkSession | null>(null);
@@ -167,6 +178,25 @@ function ChatSessionStarter({
 		workspaceId,
 		workspaceFolders: folders,
 	};
+
+	if (desktop && navigation && connect) {
+		return (
+			<div className="bg-card border-border flex flex-col items-center gap-3 rounded-xl border p-6 text-center">
+				<p className="text-muted-foreground text-sm">连接后即可使用 GPT、Gemini 和 DeepSeek。</p>
+				<Button
+					type="button"
+					data-qa-id="morecup-connect"
+					onClick={() =>
+						void navigation.methods
+							.openDialog({ dialog: MORECUP_SETUP_DIALOG })
+							.catch(() => undefined)
+					}
+				>
+					连接 MoreCup AI
+				</Button>
+			</div>
+		);
+	}
 
 	return (
 		<div ref={rootRef} className="w-full">

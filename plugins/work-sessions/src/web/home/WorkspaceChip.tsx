@@ -1,5 +1,6 @@
 import { ChevronDownIcon, FolderIcon } from "lucide-react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import {
 	useWorkspacePicker,
@@ -13,7 +14,7 @@ function WorkspaceChipTrigger({ disabled }: { readonly disabled: boolean }) {
 	const glyph = workspaceGlyphColor(active?.color);
 	return (
 		<WorkspacePickerTrigger
-			aria-label="Select workspace"
+			aria-label={uiText("Select workspace", "选择工作区")}
 			render={
 				<Button
 					type="button"

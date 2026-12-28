@@ -10,6 +10,7 @@ import {
 	type MouseEvent,
 } from "react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import { Spinner } from "@kilo-desktop/ui/components/spinner";
 import { cn } from "@kilo-desktop/ui/lib/utils";
@@ -260,12 +261,12 @@ const ComposerActionBar: FC<{
 						) : null}
 						{hasActiveSubagents ? (
 							<TooltipIconButton
-								tooltip="Stop generating"
+								tooltip={uiText("Stop generating", "停止生成")}
 								type="button"
 								variant="default"
 								size="icon"
 								className="aui-composer-cancel size-7 rounded-full"
-								aria-label="Stop generating"
+								aria-label={uiText("Stop generating", "停止生成")}
 								data-qa-id="kilo-composer-stop"
 								disabled={stoppingAll}
 								onClick={stopEverything}
@@ -276,12 +277,12 @@ const ComposerActionBar: FC<{
 							<ComposerPrimitive.Cancel
 								render={
 									<TooltipIconButton
-										tooltip="Stop generating"
+										tooltip={uiText("Stop generating", "停止生成")}
 										type="button"
 										variant={canQueue && !isComposerEmpty ? "outline" : "default"}
 										size="icon"
 										className="aui-composer-cancel size-7 rounded-full"
-										aria-label="Stop generating"
+										aria-label={uiText("Stop generating", "停止生成")}
 										data-qa-id="kilo-composer-stop"
 									/>
 								}
@@ -296,13 +297,13 @@ const ComposerActionBar: FC<{
 						onClick={onSendClick}
 						render={
 							<TooltipIconButton
-								tooltip="Send message"
+								tooltip={uiText("Send message", "发送消息")}
 								side="bottom"
 								type="button"
 								variant="default"
 								size="icon"
 								className="aui-composer-send bg-primary-brand text-primary-brand-foreground border-primary-brand-edge hover:bg-primary-brand/85 size-7 rounded-full"
-								aria-label="Send message"
+								aria-label={uiText("Send message", "发送消息")}
 								data-qa-id="kilo-composer-send"
 							/>
 						}

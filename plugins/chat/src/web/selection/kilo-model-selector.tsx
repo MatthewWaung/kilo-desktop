@@ -29,6 +29,7 @@ import {
 	type RefObject,
 } from "react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Badge } from "@kilo-desktop/ui/components/badge";
 import { Button, buttonVariants } from "@kilo-desktop/ui/components/button";
 import { ExternalLink } from "@kilo-desktop/ui/components/external-link";
@@ -583,10 +584,10 @@ export function KiloModelTrigger({ children }: ComposerActionStateProps<Composer
 										<Skeleton className="size-3.5 shrink-0 rounded-sm" />
 										<Skeleton className="h-3 w-24" />
 									</span>
-									<span className="sr-only">Loading models…</span>
+									<span className="sr-only">{uiText("Loading models…", "正在加载模型…")}</span>
 								</>
 							) : (
-								"Select model"
+								uiText("Select model", "选择模型")
 							)
 						}
 						showEffort
@@ -595,10 +596,13 @@ export function KiloModelTrigger({ children }: ComposerActionStateProps<Composer
 			</span>
 		),
 		ariaLabel: showLoadingPlaceholder
-			? "Loading models"
+			? uiText("Loading models", "正在加载模型")
 			: chatOnly
-				? "Select model, chat only: can’t edit files or run commands"
-				: "Select model",
+				? uiText(
+						"Select model, chat only: can’t edit files or run commands",
+						"选择模型，仅聊天，无法编辑文件或运行命令",
+					)
+				: uiText("Select model", "选择模型"),
 		...(triggerModels[0]?.name ? { tooltip: triggerModels[0].name } : {}),
 		busy: isCatalogPending,
 		disabled: isCatalogError || (!isCatalogPending && models.length === 0 && !hasProviders),
@@ -623,7 +627,7 @@ function useCatalogView(
 		readonly needsSignIn: boolean;
 	},
 ) {
-	const { favoriteIds, toggleFavorite, hasFavorites } = useModelFavorites();
+	const { favoriteIds, toggleFavorite } = useModelFavorites();
 	const {
 		model,
 		name,
@@ -641,11 +645,12 @@ function useCatalogView(
 		sourceProviderId,
 		modelSource?.title,
 	);
+	const models = catalog?.models ?? NO_MODELS;
+	const hasFavorites = models.some((entry) => favoriteIds.has(entry.id));
 	const activeRail = resolveActiveRail(providers, view.railSelection, hasFavorites, model);
 	const kiloRailSelected = providers.some(
 		(provider) => provider.id === activeRail && isKiloGatewayProvider(provider),
 	);
-	const models = catalog?.models ?? NO_MODELS;
 	const isSearching = searchQuery.trim().length > 0;
 	const gatewayPublishers = gatewayPublisherOptions(models);
 	const activePublishers = selectedPublisherIds(gatewayPublishers, view.selectedPublishers);
@@ -893,7 +898,7 @@ export const KiloModelSelectorContent: FC<Pick<ComposerActionPopoverProps, "open
 						? {
 								"data-qa-id": "kilo-model-selector-loading",
 								"aria-busy": true as const,
-								"aria-label": "Loading models",
+								"aria-label": uiText("Loading models", "正在加载模型"),
 							}
 						: {})}
 				>
@@ -911,7 +916,7 @@ export const KiloModelSelectorContent: FC<Pick<ComposerActionPopoverProps, "open
 							<div className="border-b pb-2">
 								<div className="flex h-7 items-center gap-1 [&_[data-slot=command-input-wrapper]]:m-0 [&_[data-slot=command-input-wrapper]]:h-7 [&_[data-slot=command-input-wrapper]]:min-w-0 [&_[data-slot=command-input-wrapper]]:flex-1 [&_[data-slot=command-input-wrapper]]:gap-1.5 [&_[data-slot=command-input-wrapper]]:border-0 [&_[data-slot=command-input-wrapper]]:px-1 [&_[data-slot=command-input-wrapper]]:py-0">
 									<ModelSelectorSearch
-										placeholder="Search models"
+										placeholder={uiText("Search models", "搜索模型")}
 										value={searchQuery}
 										onValueChange={(next) => {
 											setSearchQuery(next);
@@ -944,7 +949,7 @@ export const KiloModelSelectorContent: FC<Pick<ComposerActionPopoverProps, "open
 						</div>
 						{isCatalogPending || showLocalModelLoading ? (
 							<>
-								<span className="sr-only">Loading models…</span>
+								<span className="sr-only">{uiText("Loading models…", "正在加载模型…")}</span>
 								<ModelListSkeleton />
 							</>
 						) : (
@@ -1446,7 +1451,7 @@ const ProviderRail: FC<{
 			>
 				<div className="relative flex min-h-full flex-col gap-1 p-1">
 					<RailButton
-						label="Favorites"
+						label={uiText("Favorites", "收藏")}
 						selected={selectedRail === "favorites"}
 						onSelect={() => {
 							onSelectRail("favorites");
@@ -1754,7 +1759,11 @@ const CatalogModelItem: FC<{
 									"shrink-0 opacity-64 transition-opacity hover:opacity-100 group-hover/model-item:opacity-100",
 									isFavorite && "opacity-100",
 								)}
-								aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+								aria-label={
+									isFavorite
+										? uiText("Remove from favorites", "取消收藏")
+										: uiText("Add to favorites", "添加到收藏")
+								}
 								data-qa-id={`kilo-model-favorite-${model.id}`}
 								onClick={(event: MouseEvent<HTMLButtonElement>) => {
 									event.preventDefault();
@@ -1779,7 +1788,9 @@ const CatalogModelItem: FC<{
 						}
 					/>
 					<TooltipContent side="top">
-						{isFavorite ? "Remove from favorites" : "Add to favorites"}
+						{isFavorite
+							? uiText("Remove from favorites", "取消收藏")
+							: uiText("Add to favorites", "添加到收藏")}
 					</TooltipContent>
 				</Tooltip>
 			</span>

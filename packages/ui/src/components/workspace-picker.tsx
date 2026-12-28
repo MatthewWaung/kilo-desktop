@@ -1,3 +1,4 @@
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import {
 	EllipsisIcon,
 	CheckIcon,
@@ -95,7 +96,7 @@ export function workspaceGlyphColor(color: string | undefined): string | undefin
 const NO_COMMAND_SELECTION = "__no-workspace-command-selection__";
 const UNSCOPED_COMMAND_VALUE = "dont-work-in-a-workspace";
 const ALL_WORKSPACES_COMMAND_VALUE = "all-workspaces";
-const UNSCOPED_LABEL = "No workspace";
+const UNSCOPED_LABEL = uiText("No workspace", "无工作区");
 
 /** Hide CommandItem's built-in check — opacity-0 still reserves layout space. */
 
@@ -122,8 +123,8 @@ function getWorkspaceTriggerLabel({
 }): string {
 	if (active) return active.name;
 	if (showUnscoped) return UNSCOPED_LABEL;
-	if (isLoading) return "Loading workspaces…";
-	return emptyLabel ?? "Select workspace";
+	if (isLoading) return uiText("Loading workspaces…", "正在加载工作区…");
+	return emptyLabel ?? uiText("Select workspace", "选择工作区");
 }
 
 type WorkspacePickerContextValue = {
@@ -235,16 +236,18 @@ export function WorkspacePickerRoot({
 					}}
 				>
 					<Command
-						label="Search workspaces"
+						label={uiText("Search workspaces", "搜索工作区")}
 						// The selected row's leading icon becomes the check, so the "…" action stays at the end.
 						className="**:data-[slot=command-item-check]:hidden"
 						value={commandValue}
 						onValueChange={setCommandValue}
 						filter={filterWorkspaceItems}
 					>
-						<CommandInput placeholder="Search workspaces" />
+						<CommandInput placeholder={uiText("Search workspaces", "搜索工作区")} />
 						<CommandList className="scroll-fade">
-							{workspaces.length > 0 ? <CommandEmpty>No workspaces found.</CommandEmpty> : null}
+							{workspaces.length > 0 ? (
+								<CommandEmpty>{uiText("No workspaces found.", "未找到工作区。")}</CommandEmpty>
+							) : null}
 							<CommandGroup>
 								{emptyLabel ? (
 									<CommandItem
@@ -275,15 +278,19 @@ export function WorkspacePickerRoot({
 									</CommandItem>
 								) : null}
 								{isLoading ? (
-									<div className="text-muted-foreground px-2 py-3 text-sm">Loading workspaces…</div>
+									<div className="text-muted-foreground px-2 py-3 text-sm">
+										{uiText("Loading workspaces…", "正在加载工作区…")}
+									</div>
 								) : null}
 								{isUnavailable ? (
 									<div className="text-muted-foreground px-2 py-3 text-sm">
-										Workspaces are unavailable.
+										{uiText("Workspaces are unavailable.", "工作区暂不可用。")}
 									</div>
 								) : null}
 								{!isLoading && !isUnavailable && workspaces.length === 0 ? (
-									<div className="text-muted-foreground px-2 py-3 text-sm">No workspaces yet.</div>
+									<div className="text-muted-foreground px-2 py-3 text-sm">
+										{uiText("No workspaces yet.", "暂无工作区。")}
+									</div>
 								) : null}
 								{workspaces.map((workspace) => {
 									const isSelected = selectedId === workspace.id;
@@ -335,7 +342,10 @@ export function WorkspacePickerRoot({
 																variant="ghost"
 																size="icon-xs"
 																className="opacity-0 group-hover/command-item:opacity-100 group-data-[selected=true]/command-item:opacity-100 focus-visible:opacity-100"
-																aria-label={`Workspace actions for ${workspace.name}`}
+																aria-label={uiText(
+																	`Workspace actions for ${workspace.name}`,
+																	`${workspace.name} 的工作区操作`,
+																)}
 																onPointerDown={stop}
 																onKeyDown={stop}
 																onClick={stop}
@@ -357,7 +367,7 @@ export function WorkspacePickerRoot({
 															}}
 														>
 															<PencilIcon />
-															Edit
+															{uiText("Edit", "编辑")}
 														</DropdownMenuItem>
 														<DropdownMenuItem
 															variant="destructive"
@@ -367,7 +377,7 @@ export function WorkspacePickerRoot({
 															}}
 														>
 															<Trash2Icon />
-															Delete
+															{uiText("Delete", "删除")}
 														</DropdownMenuItem>
 													</DropdownMenuContent>
 												</DropdownMenu>
@@ -389,7 +399,7 @@ export function WorkspacePickerRoot({
 								}}
 							>
 								<PlusIcon />
-								New workspace
+								{uiText("New workspace", "新建工作区")}
 							</CommandItem>
 						</CommandGroup>
 					</Command>
@@ -410,7 +420,7 @@ type TriggerRenderProps = {
 export function WorkspacePickerTrigger({
 	children,
 	render,
-	"aria-label": ariaLabel = "Select workspace",
+	"aria-label": ariaLabel = uiText("Select workspace", "选择工作区"),
 }: {
 	children: ReactNode;
 	render: ReactElement<TriggerRenderProps>;

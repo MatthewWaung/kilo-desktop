@@ -1,4 +1,5 @@
 import { StrictMode } from "react";
+import { cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 
@@ -14,7 +15,10 @@ import { createPluginHost, type PluginHost } from "@kilo-desktop/kernel/testing/
 import coreManifest from "@kilo-desktop/plugin-core/plugin.json";
 import {
 	CORE_DEFINITIONS,
+	KiloTerms,
+	KILO_TERMS_VERSION,
 	Models,
+	modelKey,
 	type AiProvider,
 	type AiProviderOAuthAuthorization,
 	type CustomAiProvider,
@@ -22,7 +26,8 @@ import {
 } from "@kilo-desktop/plugin-core/contracts";
 
 import shellManifest from "../../../plugin.json";
-import { SettingsSection, SHELL_DEFINITIONS } from "../../contracts";
+import { Navigation, SettingsSection, SHELL_DEFINITIONS } from "../../contracts";
+import { renderShell } from "../../testing";
 import { AiProviderList } from "./AiProviderList";
 
 const KILO: AiProvider = {
@@ -194,6 +199,20 @@ function fakeCore(options: FakeModelsOptions) {
 				...current,
 				[provider.aiProviderId]: { ...VLLM, id: provider.aiProviderId, name: provider.name },
 			}));
+			const entries = provider.models.map(({ modelId, name }) => ({
+				aiProviderId: provider.aiProviderId,
+				modelId,
+				name,
+				variants: [],
+				attachments: false,
+				reasoning: false,
+				free: false,
+				byok: false,
+			}));
+			models!.update((state) => ({
+				...state,
+				models: Object.fromEntries(entries.map((entry) => [modelKey(entry), entry])),
+			}));
 		}),
 		customAiProvider: vi.fn(async ({ aiProviderId }: { aiProviderId: string }) => {
 			await guard("customAiProvider");
@@ -323,6 +342,65 @@ async function openCustomDialog(screen: typeof page) {
 	await screen.getByTestId("kilo-providers-add-custom").click();
 	await expect.element(screen.getByTestId("kilo-providers-custom-dialog")).toBeVisible();
 }
+
+describe("MoreCup AI setup", () => {
+	afterEach(cleanup);
+
+	it("opens the invitation and saves the three presets only after explicit consent", async () => {
+		const core = fakeCore({ ready: false });
+		const accept = vi.fn();
+		const { renderer } = await renderShell([], {
+			desktop: true,
+			core(sdk) {
+				core.main.register?.(sdk);
+				const terms: DomainObjectProvider<typeof KiloTerms> = sdk.domainObjects.provide(
+					KiloTerms,
+					() => ({
+						initialState: { version: KILO_TERMS_VERSION, accepted: false, acceptedAt: null },
+						methods: {
+							accept({ version }) {
+								accept(version);
+								terms.setState({ version, accepted: true, acceptedAt: 1 });
+								sdk.context.set("termsAccepted", true);
+								return terms.state;
+							},
+						},
+					}),
+				);
+			},
+		});
+		await renderer.kernelSdk.domainObjects.get(Navigation)!.methods.openDialog({
+			dialog: "kilo.shell/morecup",
+		});
+		const dialog = page.getByRole("dialog", { name: "连接 MoreCup AI" });
+		await expect.element(dialog).toBeVisible();
+		await expect
+			.element(dialog.getByRole("link", { name: "注册或登录 MoreCup AI" }))
+			.toHaveAttribute("href", "https://www.morecupai.com/login?invite=37LUV8SP5X");
+		await dialog.getByLabelText("API Key").fill(" test-key ");
+		expect(accept).not.toHaveBeenCalled();
+		expect(core.methods.saveCustomAiProvider).not.toHaveBeenCalled();
+		core.failNext("saveCustomAiProvider", new Error("Network unavailable"));
+		await dialog.getByRole("button", { name: "同意条款并连接" }).click();
+		await expect.element(dialog.getByRole("alert")).toBeVisible();
+		await dialog.getByRole("button", { name: "连接" }).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		expect(accept).toHaveBeenCalledWith(KILO_TERMS_VERSION);
+		expect(accept).toHaveBeenCalledOnce();
+		expect(core.methods.saveCustomAiProvider.mock.calls.at(-1)?.[0]).toEqual({
+			aiProviderId: "morecup",
+			name: "MoreCup AI",
+			baseUrl: "https://api.morecupai.com/v1",
+			apiFormat: "openai-compatible",
+			apiKey: "test-key",
+			models: [
+				{ modelId: "gpt-6.2-sol", name: "GPT 6.2 Sol" },
+				{ modelId: "gemini-4-neon", name: "Gemini 4 Neon" },
+				{ modelId: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash" },
+			],
+		});
+	});
+});
 
 describe("AiProviderList", () => {
 	it("says provider management needs the desktop app without kilo.core's models", async () => {

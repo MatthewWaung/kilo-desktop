@@ -229,6 +229,19 @@ export const customAiProviderSchema = z.object({
 });
 export type CustomAiProvider = z.input<typeof customAiProviderSchema>;
 
+/** Public connection details only. The user's key goes through Kilo's credential store. */
+export const MORECUP_PROVIDER = {
+	aiProviderId: "morecup",
+	name: "MoreCup AI",
+	baseUrl: "https://api.morecupai.com/v1",
+	apiFormat: "openai-compatible",
+	models: [
+		{ modelId: "gpt-6.2-sol", name: "GPT 6.2 Sol" },
+		{ modelId: "gemini-4-neon", name: "Gemini 4 Neon" },
+		{ modelId: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash" },
+	],
+} satisfies Omit<CustomAiProvider, "apiKey">;
+
 export const modelsStateSchema = z.object({
 	/** False until the AI providers were read from the running server. */
 	ready: z.boolean(),
@@ -255,6 +268,15 @@ export const modelsStateSchema = z.object({
 	}),
 });
 export type ModelsState = z.output<typeof modelsStateSchema>;
+
+export function connectedMoreCupModels(state: Pick<ModelsState, "aiProviders" | "models">) {
+	const aiProviderId = MORECUP_PROVIDER.aiProviderId;
+	if (!state.aiProviders[aiProviderId]?.connected) return [];
+	return MORECUP_PROVIDER.models.flatMap(({ modelId }) => {
+		const entry = state.models[modelKey({ aiProviderId, modelId })];
+		return entry ? [entry] : [];
+	});
+}
 
 /**
  * Every model the app can use, with its AI provider, and what the user

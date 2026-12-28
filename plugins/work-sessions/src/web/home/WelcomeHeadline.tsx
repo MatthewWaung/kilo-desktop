@@ -1,5 +1,6 @@
 import { useState, type AnimationEvent } from "react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { KiloWelcomeLogo } from "@kilo-desktop/ui/components/brand/kilo-welcome-logo";
 import { useWorkspacePickerSource } from "@kilo-desktop/ui/components/workspace-picker";
 
@@ -23,10 +24,12 @@ export function WelcomeHeadline() {
 			>
 				{active ? (
 					<>
-						What should we work on in <span>{active.name}</span>?
+						{uiText("What should we work on in ", "在 ")}
+						<span>{active.name}</span>
+						{uiText("?", " 中要做什么？")}
 					</>
 				) : (
-					"What should we work on?"
+					uiText("What should we work on?", "今天想做什么？")
 				)}
 			</h1>
 		</div>

@@ -1,5 +1,6 @@
 import { ArrowUpRightIcon, LogInIcon, LogOutIcon } from "lucide-react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button, buttonVariants } from "@kilo-desktop/ui/components/button";
 import { ButtonSkeleton } from "@kilo-desktop/ui/components/button-skeleton";
 import { ExternalLink } from "@kilo-desktop/ui/components/external-link";
@@ -73,7 +74,7 @@ export function KiloGatewayProviderDisclosure() {
 							) : (
 								<LogInIcon data-icon="inline-start" />
 							)}
-							{connected ? "Sign out" : "Sign in"}
+							{connected ? uiText("Sign out", "退出登录") : uiText("Sign in", "登录")}
 						</ButtonSkeleton>
 					) : null}
 					{signedIn && !initialLoading ? (
@@ -86,7 +87,7 @@ export function KiloGatewayProviderDisclosure() {
 							)}
 							data-qa-id="kilo-account-dashboard"
 						>
-							Dashboard
+							{uiText("Dashboard", "控制台")}
 							<ArrowUpRightIcon data-icon="inline-end" />
 						</ExternalLink>
 					) : null}
@@ -98,7 +99,7 @@ export function KiloGatewayProviderDisclosure() {
 							data-qa-id="kilo-account-logout"
 						>
 							<LogOutIcon data-icon="inline-start" />
-							Sign out
+							{uiText("Sign out", "退出登录")}
 						</Button>
 					) : null}
 					{!signedIn &&
@@ -116,7 +117,7 @@ export function KiloGatewayProviderDisclosure() {
 								data-qa-id="kilo-account-reconnect"
 							>
 								<LogInIcon data-icon="inline-start" />
-								Reconnect
+								{uiText("Reconnect", "重新连接")}
 							</Button>
 						) : (
 							<Button
@@ -127,7 +128,7 @@ export function KiloGatewayProviderDisclosure() {
 								data-qa-id="kilo-account-login"
 							>
 								<LogInIcon data-icon="inline-start" />
-								Sign in
+								{uiText("Sign in", "登录")}
 							</Button>
 						)
 					) : null}
@@ -177,8 +178,13 @@ function gatewayDescription(input: {
 	orgAccessStatus: "ready" | "needs_authorization" | "blocked" | "context_unavailable";
 }): string {
 	if (input.unavailableMessage) return input.unavailableMessage;
-	if (input.showDeviceAuth) return "Finish connecting your Kilo account.";
-	if (input.profileFailed) return "Your account is connected, but its profile could not be loaded.";
+	if (input.showDeviceAuth)
+		return uiText("Finish connecting your Kilo account.", "请完成 Kilo 账户连接。");
+	if (input.profileFailed)
+		return uiText(
+			"Your account is connected, but its profile could not be loaded.",
+			"账户已连接，但无法加载个人资料。",
+		);
 	if (input.signedIn) {
 		const base = input.email ?? "Your Kilo account is connected.";
 		if (input.orgAccessStatus === "needs_authorization") {
@@ -190,6 +196,9 @@ function gatewayDescription(input: {
 		return base;
 	}
 	if (input.expired)
-		return "Your sign-in has expired or was revoked. Sign out, then sign in again.";
-	return "One gateway to every model and provider";
+		return uiText(
+			"Your sign-in has expired or was revoked. Sign out, then sign in again.",
+			"登录已过期或被撤销，请退出后重新登录。",
+		);
+	return uiText("One gateway to every model and provider", "通过一个网关使用多家服务商的模型");
 }

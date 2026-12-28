@@ -1,3 +1,4 @@
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { DEFAULT_WORK_SESSION_TITLE as UNTITLED_SESSION_TITLE } from "../../contracts";
 
 import { UNSCOPED_WORKSPACE_FOCUS } from "../../contracts";
@@ -72,34 +73,34 @@ export type SessionListContributedGrouping = {
 };
 
 export const SESSION_LIST_GROUPING_LABELS: Record<SessionListGrouping, string> = {
-	lifecycle: "Status",
-	workspace: "Workspace",
-	updated: "Updated",
+	lifecycle: uiText("Status", "状态"),
+	workspace: uiText("Workspace", "工作区"),
+	updated: uiText("Updated", "更新时间"),
 };
 
 export const SESSION_LIST_ORDERING_LABELS: Record<SessionListOrdering, string> = {
-	recency: "Updated",
-	title: "Title",
+	recency: uiText("Updated", "更新时间"),
+	title: uiText("Title", "标题"),
 };
 
 export const SESSION_LIST_SHOW_LABELS: Record<SessionListShowField, string> = {
-	workspace: "Workspace",
-	updated: "Updated",
+	workspace: uiText("Workspace", "工作区"),
+	updated: uiText("Updated", "更新时间"),
 	pr: "PR",
 };
 
 export const SESSION_LIST_STATUS_LABELS: Record<SessionListStatusFilter, string> = {
-	all: "All",
-	attention: "Needs attention",
-	working: "Working",
-	idle: "Idle",
-	archived: "Archived",
+	all: uiText("All", "全部"),
+	attention: uiText("Needs attention", "待处理"),
+	working: uiText("Working", "进行中"),
+	idle: uiText("Idle", "空闲"),
+	archived: uiText("Archived", "已归档"),
 };
 
 export const SESSION_LIST_PULL_REQUEST_LABELS: Record<SessionListPullRequestFilter, string> = {
-	all: "All",
-	any: "Any PR",
-	open: "Open PR",
+	all: uiText("All", "全部"),
+	any: uiText("Any PR", "任意拉取请求"),
+	open: uiText("Open PR", "未关闭的拉取请求"),
 };
 
 export type SessionListViewEntry = {
@@ -385,7 +386,7 @@ function workspaceSections(
 			group.rows.push(row);
 			continue;
 		}
-		groups.set(key, { label: row.location ?? "No workspace", rows: [row] });
+		groups.set(key, { label: row.location ?? uiText("No workspace", "无工作区"), rows: [row] });
 	}
 
 	return [...groups.entries()]
@@ -539,7 +540,7 @@ export function buildSessionListSections(args: {
 	if (attention.length > 0) {
 		sections.push({
 			key: "attention",
-			label: "Needs attention",
+			label: uiText("Needs attention", "待处理"),
 			tone: "attention",
 			rows: toRows(attention),
 		});
@@ -563,7 +564,12 @@ export function buildSessionListSections(args: {
 		pushBuiltInSections(sections, groupingId, unpinned, args);
 	}
 	if (archived.length > 0) {
-		sections.push({ key: "archived", label: "Archived", tone: "archived", rows: toRows(archived) });
+		sections.push({
+			key: "archived",
+			label: uiText("Archived", "已归档"),
+			tone: "archived",
+			rows: toRows(archived),
+		});
 	}
 	return sections;
 }
@@ -582,7 +588,12 @@ function pushBuiltInSections(
 		case "lifecycle": {
 			const active = sortRows(unpinned, args.view.ordering);
 			if (active.length > 0) {
-				sections.push({ key: "active", label: "Active", tone: "active", rows: toRows(active) });
+				sections.push({
+					key: "active",
+					label: uiText("Active", "活跃"),
+					tone: "active",
+					rows: toRows(active),
+				});
 			}
 			break;
 		}

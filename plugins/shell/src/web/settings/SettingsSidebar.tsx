@@ -10,9 +10,11 @@ import {
 	SidebarSearch,
 } from "@kilo-desktop/ui/components/sidebar";
 import { cn } from "@kilo-desktop/ui/lib/utils";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 
 import { SETTINGS_CATEGORY, type SettingsSectionImplementation } from "../../contracts";
 import { searchSettings, useSearchableSettings } from "./search";
+import { settingTitle } from "./setting-copy";
 import {
 	useSettingsGroups,
 	useSettingsSections,
@@ -88,7 +90,11 @@ export function SettingsSidebar() {
 	const filtered =
 		needle === ""
 			? sections
-			: sections.filter((section) => section.metadata.title.toLowerCase().includes(needle));
+			: sections.filter((section) =>
+					[settingTitle(section), section.metadata.title].some((title) =>
+						title.toLowerCase().includes(needle),
+					),
+				);
 	const groups = useSettingsGroups(filtered);
 	const results = searchSettings(query, searchable);
 	const [searchFocused, setSearchFocused] = useState(false);
@@ -103,7 +109,7 @@ export function SettingsSidebar() {
 
 	return (
 		<nav
-			aria-label="Settings"
+			aria-label={uiText("Settings", "设置")}
 			className={cn(
 				"flex w-52 shrink-0 flex-col px-3 pt-3 pb-3 max-md:w-14 max-md:px-2",
 				expanded &&
@@ -126,8 +132,8 @@ export function SettingsSidebar() {
 							// The modal leaves Esc in a search with text alone, so it clears the search.
 							if (event.key === "Escape" && query !== "") setQuery("");
 						}}
-						aria-label="Search settings"
-						placeholder="Search settings"
+						aria-label={uiText("Search settings", "搜索设置")}
+						placeholder={uiText("Search settings", "搜索设置")}
 						className={cn(!expanded && "max-md:placeholder:text-transparent")}
 						data-settings-search=""
 						data-qa-id="settings-search"
@@ -138,7 +144,7 @@ export function SettingsSidebar() {
 				<div
 					className="scroll-fade-y -mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 pb-0.5"
 					data-qa-id="settings-section-nav"
-					aria-label="Settings sections"
+					aria-label={uiText("Settings sections", "设置分类")}
 				>
 					{results.length > 0 ? (
 						<div className="flex flex-col gap-px" data-qa-id="settings-results">
@@ -148,7 +154,7 @@ export function SettingsSidebar() {
 									compactHidden,
 								)}
 							>
-								Settings
+								{uiText("Settings", "设置")}
 							</SidebarGroupLabel>
 							<SidebarMenu className="gap-px">
 								{results.map(({ setting, section }) => {
@@ -166,9 +172,9 @@ export function SettingsSidebar() {
 											>
 												<Icon />
 												<span className={cn("flex min-w-0 flex-col", compactHidden)}>
-													<span className="truncate">{setting.metadata.title}</span>
+													<span className="truncate">{settingTitle(setting)}</span>
 													<span className="text-muted-foreground truncate text-xs">
-														{section.metadata.title}
+														{settingTitle(section)}
 													</span>
 												</span>
 											</SidebarMenuButton>
@@ -209,7 +215,7 @@ export function SettingsSidebar() {
 												data-qa-id={`settings-section-${section.id}`}
 											>
 												<Icon />
-												<span className={compactHidden}>{section.metadata.title}</span>
+												<span className={compactHidden}>{settingTitle(section)}</span>
 											</SidebarMenuButton>
 										</SidebarMenuItem>
 									);
@@ -224,7 +230,10 @@ export function SettingsSidebar() {
 					className={cn("text-muted-foreground px-2 py-1 text-sm", compactHidden)}
 					data-qa-id="settings-search-empty"
 				>
-					No settings match “{query.trim()}”.
+					{uiText(
+						`No settings match “${query.trim()}”.`,
+						`没有找到与“${query.trim()}”匹配的设置。`,
+					)}
 				</p>
 			) : null}
 		</nav>

@@ -2,13 +2,13 @@
 
 ## Document metadata
 
-| Field            | Value                                                                                                                                                                                                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Audience         | Customer security reviewers, technical due-diligence teams, and readers of the source code                                                                                                                                                                                |
-| Document version | 1.10                                                                                                                                                                                                                                                                      |
-| Document owner   | Kilo engineering                                                                                                                                                                                                                                                          |
-| Codebase version | General review: 0195dc5b (2026-11-10); release credential update: 2026-12-02; conda credentials update: 2026-12-03; NVIDIA model catalog update: 2026-12-03; conda policy lookups update: 2026-12-07; user plugins update: 2026-12-08; conda TLS trust update: 2026-12-11 |
-| Review cadence   | Quarterly, and before material trust-boundary, data-flow, or distribution changes                                                                                                                                                                                         |
+| Field            | Value                                                                                                                                                                                                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Audience         | Customer security reviewers, technical due-diligence teams, and readers of the source code                                                                                                                                                                                                                        |
+| Document version | 1.11                                                                                                                                                                                                                                                                                                              |
+| Document owner   | Kilo engineering                                                                                                                                                                                                                                                                                                  |
+| Codebase version | General review: 0195dc5b (2026-11-10); release credential update: 2026-12-02; conda credentials update: 2026-12-03; NVIDIA model catalog update: 2026-12-03; conda policy lookups update: 2026-12-07; user plugins update: 2026-12-08; conda TLS trust update: 2026-12-11; MoreCup AI provider update: 2026-12-28 |
+| Review cadence   | Quarterly, and before material trust-boundary, data-flow, or distribution changes                                                                                                                                                                                                                                 |
 
 ## Version history
 
@@ -25,6 +25,7 @@
 | 1.8     | 2026-12-07 | Conda policy lookups: the application asks the bundled conda bridge which organization package policies apply to the user's channels; the bridge reads them from Anaconda's services with the same key. |
 | 1.9     | 2026-12-08 | User plugins: users can run their own application plugins as trusted code, off by default and approved per plugin for its exact files.                                                                  |
 | 1.10    | 2026-12-11 | Conda TLS trust: the bundled conda bridge validates package-channel certificates against the operating-system certificate store by default, above system-wide conda configuration and below the user's. |
+| 1.11    | 2026-12-28 | Documented the optional MoreCup AI connection and its use of the existing provider credential path.                                                                                                     |
 
 ## Maintainer agent update prompt
 
@@ -423,23 +424,24 @@ flowchart LR
 
 ### 9.2 Integration inventory
 
-| Provider or service                | Status                                         | Security-relevant role                                                                                                                 |
-| ---------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Kilo account service and gateway   | Platform dependency                            | Sign-in, account and organization data, default model gateway used by the CLI, marketplace catalog                                     |
-| Model providers                    | Customer-configured or runtime-selected        | Process prompts, workspace context, and tool data per the user's configuration                                                         |
-| Anaconda services                  | Feature-dependent                              | Account sign-in, API key issuance, the local model catalog, and the governed package repository with its organization package policies |
-| NVIDIA recipes and Hugging Face    | Feature-dependent                              | Public inference recipes pinned to a reviewed revision, and model file metadata and downloads                                          |
-| Conda channels and package indexes | Feature-dependent or customer-configured       | Package downloads for environments, notebooks, and the local model runtime                                                             |
-| Public script CDNs                 | Feature-dependent                              | Allowlisted resources for agent-generated pages and embedded interfaces                                                                |
-| PostHog                            | Feature-dependent                              | Product analytics for declared events; consent-gated                                                                                   |
-| Sentry                             | Feature-dependent                              | Crash and error reporting; consent-gated and scrubbed                                                                                  |
-| LaunchDarkly                       | Feature-dependent (enabled in official builds) | Feature-flag evaluation; receives account identity once signed in                                                                      |
-| Google site-icon service           | Feature-dependent                              | Receives the host names of sites opened in the browser pane                                                                            |
-| Update distribution                | Production validation required                 | Hosts update metadata, packages, and release notes                                                                                     |
-| Build-time package sources         | Platform dependency (build time)               | Supply the pinned CLI and helper artifacts, verified by integrity hashes or digests                                                    |
-| MCP servers and marketplace items  | Customer-configured                            | Extend agent capabilities with the user's privileges; output treated as untrusted                                                      |
-| Websites                           | Customer-configured                            | Remote content in the isolated browser pane                                                                                            |
-| git, GitHub CLI, and editors       | Customer-configured                            | Run with the user's privileges and their own sign-in; no GitHub token stored by the application                                        |
+| Provider or service                | Status                                         | Security-relevant role                                                                                                                                        |
+| ---------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kilo account service and gateway   | Platform dependency                            | Sign-in, account and organization data, default model gateway used by the CLI, marketplace catalog                                                            |
+| Model providers                    | Customer-configured or runtime-selected        | Process prompts, workspace context, and tool data per the user's configuration                                                                                |
+| MoreCup AI                         | Customer-configured                            | The user opens the registration site in a browser and supplies an API key through the provider setup. The CLI sends model requests to the configured gateway. |
+| Anaconda services                  | Feature-dependent                              | Account sign-in, API key issuance, the local model catalog, and the governed package repository with its organization package policies                        |
+| NVIDIA recipes and Hugging Face    | Feature-dependent                              | Public inference recipes pinned to a reviewed revision, and model file metadata and downloads                                                                 |
+| Conda channels and package indexes | Feature-dependent or customer-configured       | Package downloads for environments, notebooks, and the local model runtime                                                                                    |
+| Public script CDNs                 | Feature-dependent                              | Allowlisted resources for agent-generated pages and embedded interfaces                                                                                       |
+| PostHog                            | Feature-dependent                              | Product analytics for declared events; consent-gated                                                                                                          |
+| Sentry                             | Feature-dependent                              | Crash and error reporting; consent-gated and scrubbed                                                                                                         |
+| LaunchDarkly                       | Feature-dependent (enabled in official builds) | Feature-flag evaluation; receives account identity once signed in                                                                                             |
+| Google site-icon service           | Feature-dependent                              | Receives the host names of sites opened in the browser pane                                                                                                   |
+| Update distribution                | Production validation required                 | Hosts update metadata, packages, and release notes                                                                                                            |
+| Build-time package sources         | Platform dependency (build time)               | Supply the pinned CLI and helper artifacts, verified by integrity hashes or digests                                                                           |
+| MCP servers and marketplace items  | Customer-configured                            | Extend agent capabilities with the user's privileges; output treated as untrusted                                                                             |
+| Websites                           | Customer-configured                            | Remote content in the isolated browser pane                                                                                                                   |
+| git, GitHub CLI, and editors       | Customer-configured                            | Run with the user's privileges and their own sign-in; no GitHub token stored by the application                                                               |
 
 Builds without analytics, crash-reporting, or feature-flag project configuration send nothing to those services and use built-in flag defaults.
 

@@ -5,6 +5,7 @@ import { WorkSessionsWindow } from "@kilo-desktop/plugin-work-sessions/contracts
 import { testWebEntry } from "@kilo-desktop/plugin-work-sessions/testing";
 
 import { chatPaneObject, Drafts } from "../../contracts";
+import { TEST_MODELS } from "../../test/fake-core";
 import type { RecordedRequest } from "../../test/fake-kilo-server";
 import { renderChat } from "../../test/render-chat";
 
@@ -26,6 +27,56 @@ const promptText = (request: RecordedRequest) =>
 		.join("");
 
 describe("the New Session page's composer", () => {
+	it("offers MoreCup setup on desktop before a provider is connected", async () => {
+		const host = await renderChat({
+			desktop: true,
+			workSessionsWeb: testWebEntry,
+			models: { aiProviders: {}, models: {} },
+		});
+		await host.host.renderer.kernelSdk.domainObjects
+			.get(WorkSessionsWindow)!
+			.methods.closeWorkSession(undefined);
+		await page.getByRole("button", { name: "连接 MoreCup AI" }).click();
+		await expect.element(page.getByRole("dialog", { name: "连接 MoreCup AI" })).toBeVisible();
+	});
+
+	it("starts a new chat with GPT and offers just the three MoreCup models", async () => {
+		const provider = { ...TEST_MODELS.aiProviders.acme!, id: "morecup", name: "MoreCup AI" };
+		const models = { ...TEST_MODELS.models };
+		for (const modelId of ["gpt-6.2-sol", "gemini-4-neon", "deepseek-v4.1-flash", "extra"]) {
+			models[`morecup/${modelId}`] = {
+				...TEST_MODELS.models["acme/fast-1"]!,
+				aiProviderId: "morecup",
+				modelId,
+				name: modelId,
+			};
+		}
+		const host = await renderChat({
+			desktop: true,
+			starter: {},
+			models: { aiProviders: { ...TEST_MODELS.aiProviders, morecup: provider }, models },
+		});
+		const picker = page.getByTestId("kilo-model-selector-trigger");
+		await expect.poll(() => picker.element().textContent).toContain("gpt-6.2-sol");
+		await picker.click();
+		await expect.element(page.getByTestId("kilo-model-option-morecup/gemini-4-neon")).toBeVisible();
+		await expect
+			.element(page.getByTestId("kilo-model-option-morecup/deepseek-v4.1-flash"))
+			.toBeVisible();
+		await expect
+			.element(page.getByTestId("kilo-model-option-morecup/extra"))
+			.not.toBeInTheDocument();
+		await expect.element(page.getByTestId("kilo-model-selector-rail-acme")).not.toBeInTheDocument();
+		await userEvent.keyboard("{Escape}");
+		await send("Hello");
+		await vi.waitFor(() => {
+			const [prompt] = host.server.requestsTo("POST", "/session/ses_new_1/prompt_async");
+			expect(prompt?.body).toMatchObject({
+				model: { providerID: "morecup", modelID: "gpt-6.2-sol" },
+			});
+		});
+	});
+
 	it("is origin's draft composer, focused, without a strip under it while it has nothing to say", async () => {
 		await renderChat({ starter: {} });
 

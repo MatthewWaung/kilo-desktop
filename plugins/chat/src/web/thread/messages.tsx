@@ -33,6 +33,7 @@ import {
 import type { DomainObjectState } from "@kilo-desktop/kernel";
 import { useDomainObjectState } from "@kilo-desktop/kernel/web";
 import { Chats, KiloAccount } from "@kilo-desktop/plugin-core/contracts";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import {
 	Collapsible,
@@ -136,7 +137,7 @@ const MessageCopyButton: FC = () => {
 	const { copy, disabled } = useActionBarCopy({ copyToClipboard });
 	return (
 		<TooltipIconButton
-			tooltip="Copy"
+			tooltip={uiText("Copy", "复制")}
 			disabled={disabled}
 			onClick={copy}
 			data-qa-id="chat-message-copy"
@@ -320,11 +321,11 @@ export const UnansweredTurnError: FC = () => {
 const turnSummaryLabel = (interrupted: boolean, duration: string | null) =>
 	interrupted
 		? duration
-			? `You stopped after ${duration}`
-			: "You stopped this response"
+			? uiText(`You stopped after ${duration}`, `已停止，用时 ${duration}`)
+			: uiText("You stopped this response", "已停止回复")
 		: duration
-			? `Worked for ${duration}`
-			: "Worked";
+			? uiText(`Worked for ${duration}`, `用时 ${duration}`)
+			: uiText("Worked", "已完成");
 
 /**
  * Says a turn was stopped when it has no work fold to carry that label, e.g.

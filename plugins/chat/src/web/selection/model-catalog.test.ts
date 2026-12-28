@@ -5,6 +5,7 @@ import type { AiProvider, ModelInfo, ModelsState } from "@kilo-desktop/plugin-co
 import {
 	attachGatewayModelDetails,
 	buildCatalogFromModels,
+	buildMoreCupCatalog,
 	isKiloGatewayProvider,
 	modelRefToId,
 	parseModelId,
@@ -55,6 +56,28 @@ const ANTHROPIC = state(
 );
 
 describe("model-catalog", () => {
+	it("offers only the three MoreCup models and defaults to GPT even with Kilo Auto available", () => {
+		const catalog = buildMoreCupCatalog(
+			state(
+				[aiProvider("kilo", "Kilo Gateway"), aiProvider("morecup", "MoreCup AI")],
+				[
+					model("kilo", "kilo-auto/free"),
+					model("morecup", "deepseek-v4.1-flash"),
+					model("morecup", "gemini-4-neon"),
+					model("morecup", "gpt-6.2-sol"),
+					model("morecup", "gpt-6.2-sol-priority"),
+				],
+				{ defaults: { morecup: "deepseek-v4.1-flash" } },
+			),
+		);
+		expect(catalog.models.map(({ modelID }) => modelID)).toEqual([
+			"gpt-6.2-sol",
+			"gemini-4-neon",
+			"deepseek-v4.1-flash",
+		]);
+		expect(pickDefaultModel(catalog)).toEqual({ providerID: "morecup", modelID: "gpt-6.2-sol" });
+	});
+
 	it("round-trips model ids", () => {
 		expect(modelRefToId({ providerID: "anthropic", modelID: "claude-sonnet" })).toBe(
 			"anthropic/claude-sonnet",

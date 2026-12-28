@@ -1,3 +1,4 @@
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { useState } from "react";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 
@@ -46,7 +47,11 @@ export function ApiKeyField({
 				<InputGroupButton
 					size="icon-xs"
 					disabled={disabled}
-					aria-label={visible ? "Hide API key" : "Show API key"}
+					aria-label={
+						visible
+							? uiText("Hide API key", "隐藏 API Key")
+							: uiText("Show API key", "显示 API Key")
+					}
 					aria-pressed={visible}
 					data-qa-id={`${qaId}-visibility`}
 					onClick={() => setVisible((current) => !current)}

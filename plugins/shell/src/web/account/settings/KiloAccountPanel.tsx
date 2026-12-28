@@ -1,5 +1,6 @@
 import { ArrowUpRightIcon, LogInIcon, LogOutIcon } from "lucide-react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button, buttonVariants } from "@kilo-desktop/ui/components/button";
 import { ButtonSkeleton } from "@kilo-desktop/ui/components/button-skeleton";
 import { ExternalLink } from "@kilo-desktop/ui/components/external-link";
@@ -80,7 +81,7 @@ export function KiloAccountPanel() {
 								)}
 								data-qa-id="kilo-account-dashboard"
 							>
-								Dashboard
+								{uiText("Dashboard", "控制台")}
 								<ArrowUpRightIcon data-icon="inline-end" />
 							</ExternalLink>
 						) : null}
@@ -95,7 +96,7 @@ export function KiloAccountPanel() {
 								data-qa-id="account-kilo-sign-out"
 							>
 								<LogOutIcon data-icon="inline-start" />
-								Sign out
+								{uiText("Sign out", "退出登录")}
 							</Button>
 						) : null}
 						{!signedIn &&
@@ -112,7 +113,7 @@ export function KiloAccountPanel() {
 									data-qa-id="account-kilo-reconnect"
 								>
 									<LogInIcon data-icon="inline-start" />
-									Reconnect
+									{uiText("Reconnect", "重新连接")}
 								</Button>
 							) : (
 								<Button
@@ -123,7 +124,7 @@ export function KiloAccountPanel() {
 									data-qa-id="account-kilo-sign-in"
 								>
 									<LogInIcon data-icon="inline-start" />
-									Sign in
+									{uiText("Sign in", "登录")}
 								</Button>
 							)
 						) : null}
@@ -156,7 +157,10 @@ export function KiloAccountPanel() {
 			</div>
 
 			{signedIn && !showInlineRecovery ? (
-				<SettingsSection title="Billing & team" headingId="account-billing-heading">
+				<SettingsSection
+					title={uiText("Billing & team", "账单和团队")}
+					headingId="account-billing-heading"
+				>
 					<div className={SUMMARY_CARD_SURFACE}>
 						<KiloGatewayAccountPanel showSignOut={false} />
 					</div>
@@ -176,8 +180,13 @@ function kiloDescription(input: {
 	orgAccessStatus: "ready" | "needs_authorization" | "blocked" | "context_unavailable";
 }): string {
 	if (input.unavailableMessage) return input.unavailableMessage;
-	if (input.showDeviceAuth) return "Finish connecting your Kilo account.";
-	if (input.profileFailed) return "Your account is connected, but its profile could not be loaded.";
+	if (input.showDeviceAuth)
+		return uiText("Finish connecting your Kilo account.", "请完成 Kilo 账户连接。");
+	if (input.profileFailed)
+		return uiText(
+			"Your account is connected, but its profile could not be loaded.",
+			"账户已连接，但无法加载个人资料。",
+		);
 	if (input.signedIn) {
 		const base = `Signed in as ${input.email ?? "your Kilo account"}`;
 		if (input.orgAccessStatus === "needs_authorization") {
@@ -189,8 +198,11 @@ function kiloDescription(input: {
 		return base;
 	}
 	if (input.expired)
-		return "Your sign-in has expired or was revoked. Sign out, then sign in again.";
-	return "Not signed in.";
+		return uiText(
+			"Your sign-in has expired or was revoked. Sign out, then sign in again.",
+			"登录已过期或被撤销，请退出后重新登录。",
+		);
+	return uiText("Not signed in.", "未登录。");
 }
 
 /**
@@ -220,7 +232,7 @@ function KiloRowLoading({ connected }: { connected: boolean }) {
 					<SummaryCard.Actions className="gap-2">
 						{connected ? (
 							<ButtonSkeleton>
-								Dashboard
+								{uiText("Dashboard", "控制台")}
 								<ArrowUpRightIcon data-icon="inline-end" />
 							</ButtonSkeleton>
 						) : null}
@@ -229,7 +241,10 @@ function KiloRowLoading({ connected }: { connected: boolean }) {
 				</SummaryCard.Row>
 			</div>
 			{connected ? (
-				<SettingsSection title="Billing & team" headingId="account-billing-heading">
+				<SettingsSection
+					title={uiText("Billing & team", "账单和团队")}
+					headingId="account-billing-heading"
+				>
 					<div className={SUMMARY_CARD_SURFACE}>
 						<KiloGatewayAccountLoadingState showSignOut={false} />
 					</div>
@@ -244,12 +259,12 @@ function AccountActionSkeleton({ signedIn }: { signedIn: boolean }) {
 	return signedIn ? (
 		<ButtonSkeleton>
 			<LogOutIcon data-icon="inline-start" />
-			Sign out
+			{uiText("Sign out", "退出登录")}
 		</ButtonSkeleton>
 	) : (
 		<ButtonSkeleton>
 			<LogInIcon data-icon="inline-start" />
-			Sign in
+			{uiText("Sign in", "登录")}
 		</ButtonSkeleton>
 	);
 }

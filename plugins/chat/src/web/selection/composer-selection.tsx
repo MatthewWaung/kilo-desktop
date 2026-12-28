@@ -1,7 +1,7 @@
 import { useAuiState } from "@assistant-ui/react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import { useDomainObject, useDomainObjectState } from "@kilo-desktop/kernel/web";
+import { useContextKey, useDomainObject, useDomainObjectState } from "@kilo-desktop/kernel/web";
 import {
 	KiloAccount,
 	Models,
@@ -19,6 +19,7 @@ import { KiloSessionSelectionSync } from "./KiloSessionSelectionSync";
 import {
 	attachGatewayModelDetails,
 	buildCatalogFromModels,
+	buildMoreCupCatalog,
 	modelRefToId,
 	toModelRef,
 	type CatalogAccount,
@@ -53,6 +54,7 @@ const selectSignInExpired = (account: AccountState) => account.signInExpired;
  * minutes). Pending until kilo.core has read the AI providers.
  */
 function useModelCatalog() {
+	const desktop = useContextKey("kernel/desktop");
 	const handle = useDomainObject(Models);
 	const models = useDomainObjectState(Models, selectModels);
 	const providerReady = useDomainObjectState(KiloAccount, selectProviderReady);
@@ -60,28 +62,19 @@ function useModelCatalog() {
 	const kiloSignInExpired = useDomainObjectState(KiloAccount, selectSignInExpired) ?? false;
 	const details = useDomainObjectState(Models, selectDetails) ?? NO_DETAILS;
 	const ready = models?.ready === true;
-	const aiProviders = models?.aiProviders;
-	const entries = models?.models;
-	const defaults = models?.defaults;
-	const configuredModel = models?.configuredModel;
 	const base =
-		ready && aiProviders && entries
-			? buildCatalogFromModels(
-					{
-						aiProviders,
-						models: entries,
-						defaults: defaults ?? {},
-						...(configuredModel ? { configuredModel } : {}),
-					},
-					{
-						...(providerReady === undefined ? {} : { providerReady }),
-						organizationId,
-						kiloSignInExpired,
-					},
-				)
+		models?.ready && !desktop
+			? buildCatalogFromModels(models, {
+					...(providerReady === undefined ? {} : { providerReady }),
+					organizationId,
+					kiloSignInExpired,
+				})
 			: undefined;
 	const hasKiloModels = base?.models.some((model) => model.providerID === KILO_PROVIDER_ID);
-	const catalog = attachGatewayModelDetails(base, [...details]);
+	const catalog =
+		desktop && models?.ready
+			? buildMoreCupCatalog(models)
+			: attachGatewayModelDetails(base, [...details]);
 	useEffect(() => {
 		if (hasKiloModels) void handle?.methods.refreshGatewayCatalog(undefined).catch(() => undefined);
 	}, [handle, hasKiloModels]);
@@ -89,6 +82,7 @@ function useModelCatalog() {
 	const refresh = () => void refetch().catch(() => undefined);
 	return {
 		catalog,
+		desktop,
 		isPending: !ready,
 		/** Still the previous account's models, until kilo.core reads them for the new one. */
 		isFollowingAccount: models?.followingAccount === true,
@@ -236,7 +230,11 @@ export function ComposerSelectionProvider({
 		<ChatAgentSelectionProvider value={agentValue}>
 			<ModelSourceReader onModelsChanged={refreshCatalog}>
 				{(source) => (
-					<ModelSelectionValue value={modelValue} source={source} refreshCatalog={refetchCatalog}>
+					<ModelSelectionValue
+						value={modelValue}
+						source={modelCatalog.desktop ? undefined : source}
+						refreshCatalog={refetchCatalog}
+					>
 						<KiloSessionSelectionSync
 							hydrateAgent={agentSelection.hydrateThreadAgent}
 							hydrateModel={modelSelection.hydrateThreadModel}

@@ -2,6 +2,7 @@ import { FolderIcon, FolderPlusIcon, FolderXIcon, XIcon } from "lucide-react";
 import { motion } from "motion/react";
 import type { DragEvent, KeyboardEvent } from "react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@kilo-desktop/ui/components/field";
 import { Input } from "@kilo-desktop/ui/components/input";
@@ -69,12 +70,12 @@ export function WorkspaceFormFields({
 	return (
 		<FieldGroup>
 			<Field>
-				<FieldLabel htmlFor={nameId}>Workspace name</FieldLabel>
+				<FieldLabel htmlFor={nameId}>{uiText("Workspace name", "工作区名称")}</FieldLabel>
 				<Input
 					id={nameId}
 					value={name}
 					onChange={(event) => setName(event.target.value)}
-					placeholder="e.g. My project"
+					placeholder={uiText("e.g. My project", "例如：我的项目")}
 					className={cn(filled && FILLED_INPUT_CLASS)}
 					data-qa-id="workspace-name"
 				/>
@@ -88,10 +89,10 @@ export function WorkspaceFormFields({
 				/>
 			</Field>
 			<Field>
-				<FieldLabel>Folders</FieldLabel>
+				<FieldLabel>{uiText("Folders", "文件夹")}</FieldLabel>
 				{folderChoice ? (
 					<ToggleGroup
-						aria-label="Folder source"
+						aria-label={uiText("Folder source", "文件夹来源")}
 						value={[folderChoice.mode]}
 						// Single-select still lets the pressed item unpress; one mode is always chosen.
 						onValueChange={(next) => {
@@ -108,16 +109,16 @@ export function WorkspaceFormFields({
 						data-qa-id="workspace-folder-mode"
 					>
 						<ToggleGroupItem value="existing" className={SEGMENT_CLASS_NAME}>
-							Existing folders
+							{uiText("Existing folders", "已有文件夹")}
 						</ToggleGroupItem>
 						<ToggleGroupItem value="new" className={SEGMENT_CLASS_NAME}>
-							New folder
+							{uiText("New folder", "新建文件夹")}
 						</ToggleGroupItem>
 					</ToggleGroup>
 				) : null}
 				{folderChoice?.mode === "new" ? (
 					<Field>
-						<FieldLabel>Location</FieldLabel>
+						<FieldLabel>{uiText("Location", "位置")}</FieldLabel>
 						<LocationPicker
 							location={folderChoice.location}
 							canPickDirectories={canPickDirectories}
@@ -170,14 +171,18 @@ export function WorkspaceFormFields({
 									<FolderPlusIcon className="size-4" />
 								</div>
 								<div className="flex flex-col gap-0.5">
-									<span className="text-sm font-medium">Drop folders here</span>
-									<span className="text-muted-foreground text-xs">or click to choose folders</span>
+									<span className="text-sm font-medium">
+										{uiText("Drop folders here", "将文件夹拖到这里")}
+									</span>
+									<span className="text-muted-foreground text-xs">
+										{uiText("or click to choose folders", "或点击选择文件夹")}
+									</span>
 								</div>
 							</div>
 						) : folders.length === 0 ? (
 							<div className="text-muted-foreground flex min-h-32 flex-col items-center justify-center gap-2 rounded-[calc(var(--radius-lg)-1px)] px-6 text-center text-sm">
 								<FolderIcon className="size-5" />
-								Folder selection requires the desktop app.
+								{uiText("Folder selection requires the desktop app.", "请在桌面应用中选择文件夹。")}
 							</div>
 						) : (
 							<div className="flex flex-col">
@@ -224,7 +229,7 @@ export function WorkspaceFormFields({
 													<ItemActions className="gap-1">
 														{folder.isPrimary ? (
 															<span className="bg-primary-soft text-primary-soft-foreground rounded-full px-2 py-0.5 text-xs font-medium">
-																Primary
+																{uiText("Primary", "主文件夹")}
 															</span>
 														) : (
 															<Button
@@ -234,14 +239,14 @@ export function WorkspaceFormFields({
 																className="opacity-0 group-focus-within/item:opacity-100 group-hover/item:opacity-100"
 																onClick={() => makePrimary(folder.path)}
 															>
-																Make primary
+																{uiText("Make primary", "设为主文件夹")}
 															</Button>
 														)}
 														<Button
 															type="button"
 															variant="ghost"
 															size="icon-xs"
-															aria-label={`Remove ${folder.path}`}
+															aria-label={uiText(`Remove ${folder.path}`, `移除 ${folder.path}`)}
 															className="-mr-1.5"
 															disabled={!canPickDirectories && folders.length === 1}
 															onClick={() => removeFolder(folder.path)}
@@ -255,7 +260,7 @@ export function WorkspaceFormFields({
 														className="text-warning pl-5.5 text-xs"
 														data-qa-id="workspace-folder-unavailable"
 													>
-														This folder is unavailable.
+														{uiText("This folder is unavailable.", "此文件夹不可用。")}
 													</p>
 												) : null}
 											</Item>
@@ -275,12 +280,15 @@ export function WorkspaceFormFields({
 												<FolderPlusIcon />
 											</ItemMedia>
 											<ItemContent>
-												<ItemTitle>Add folder</ItemTitle>
+												<ItemTitle>{uiText("Add folder", "添加文件夹")}</ItemTitle>
 											</ItemContent>
 										</Item>
 									) : (
 										<p className="text-muted-foreground px-2 py-1 text-xs">
-											Adding folders requires the desktop app.
+											{uiText(
+												"Adding folders requires the desktop app.",
+												"请在桌面应用中添加文件夹。",
+											)}
 										</p>
 									)}
 								</div>

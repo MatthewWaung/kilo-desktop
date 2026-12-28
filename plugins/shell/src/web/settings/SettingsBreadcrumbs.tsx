@@ -13,6 +13,7 @@ import type {
 	SettingsTrailStore,
 } from "@kilo-desktop/ui/components/settings-page-header";
 
+import { settingTitle } from "./setting-copy";
 import { useSettingsSections } from "./sections";
 
 type Crumb =
@@ -62,16 +63,16 @@ export function SettingsBreadcrumbs({
 				trail?.onSectionSelect
 					? {
 							kind: "action",
-							label: section.metadata.title,
+							label: settingTitle(section),
 							onSelect: trail.onSectionSelect,
 							qaId: "settings-breadcrumb-section",
 						}
-					: { kind: "section", label: section.metadata.title, sectionId: section.id },
+					: { kind: "section", label: settingTitle(section), sectionId: section.id },
 			);
 		}
 		crumbs.push(...drilledCrumbs(drilled.slice(0, -1)));
 	}
-	const fallbackTitle = drilled.at(-1)?.label ?? section?.metadata.title;
+	const fallbackTitle = drilled.at(-1)?.label ?? (section ? settingTitle(section) : undefined);
 	// Each crumb is keyed by the path to it, which names it uniquely in the trail.
 	let path = "";
 	const keyed = crumbs.map((crumb) => {

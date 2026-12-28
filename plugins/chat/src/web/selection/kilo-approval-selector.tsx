@@ -1,3 +1,4 @@
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { FastForwardIcon, HandIcon } from "lucide-react";
 
 import { useDomainObject, useDomainObjectState } from "@kilo-desktop/kernel/web";
@@ -11,8 +12,18 @@ import {
 } from "../../contracts";
 
 const APPROVAL_MODES = [
-	{ id: "manual", label: "Manually approve", shortLabel: "Manual", icon: HandIcon },
-	{ id: "auto", label: "Automatically approve", shortLabel: "Auto", icon: FastForwardIcon },
+	{
+		id: "manual",
+		label: uiText("Manually approve", "手动批准"),
+		shortLabel: uiText("Manual", "手动"),
+		icon: HandIcon,
+	},
+	{
+		id: "auto",
+		label: uiText("Automatically approve", "自动批准"),
+		shortLabel: uiText("Auto", "自动"),
+		icon: FastForwardIcon,
+	},
 ] as const;
 
 const selectMode = (state: { mode: ApprovalMode }) => state.mode;
@@ -25,7 +36,7 @@ function ApprovalMenu({ children }: ComposerActionStateProps<ComposerActionMenu>
 	return children({
 		label: selected.shortLabel,
 		icon: selected.icon,
-		ariaLabel: `Approval mode: ${selected.shortLabel}`,
+		ariaLabel: uiText(`Approval mode: ${selected.shortLabel}`, `批准模式：${selected.shortLabel}`),
 		disabled: !autoApprove,
 		value: mode,
 		align: "end",

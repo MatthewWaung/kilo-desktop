@@ -51,6 +51,22 @@ afterEach(() => {
 });
 
 describe("shell frame", () => {
+	it("shows and searches settings in Simplified Chinese", async () => {
+		const root = document.documentElement;
+		const previous = root.lang;
+		root.lang = "zh-CN";
+		try {
+			await renderShell([product()]);
+			await page.getByRole("button", { name: "设置" }).click();
+			await page.getByRole("searchbox", { name: "搜索设置" }).fill("聊天字号");
+			await page.getByTestId("settings-result-kilo.shell/chat-text-size").click();
+			await expect.element(page.getByTestId("appearance-settings")).toBeVisible();
+			await expect.element(page.getByRole("slider", { name: "聊天字号" })).toBeVisible();
+		} finally {
+			root.lang = previous;
+		}
+	});
+
 	it("renders the home view, navigator and status items that plugins contribute", async () => {
 		await renderShell([product()]);
 

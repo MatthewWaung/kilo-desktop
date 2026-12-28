@@ -14,6 +14,7 @@ export * from "./reading";
  * onboarding, legal, reading). It draws everything the user sees of kilo.core.
  */
 export const SHELL_PLUGIN_ID = "kilo.shell";
+export const MORECUP_SETUP_DIALOG = "kilo.shell/morecup";
 
 /** The flag that lets people switch between the stable and preview update tracks. */
 export const UPDATE_TRACK_SWITCHER_FLAG = "update-track-switcher";

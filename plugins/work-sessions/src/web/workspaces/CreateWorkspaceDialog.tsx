@@ -1,6 +1,7 @@
 import { ArrowRightIcon } from "lucide-react";
 import { useState } from "react";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
 import {
 	Dialog,
@@ -57,7 +58,7 @@ export function CreateWorkspaceDialog({ onClose }: { onClose(): void }) {
 				{chosen ? (
 					<>
 						<DialogHeader>
-							<DialogTitle>New workspace</DialogTitle>
+							<DialogTitle>{uiText("New workspace", "新建工作区")}</DialogTitle>
 							{screen?.description ? (
 								<DialogDescription>{screen.description}</DialogDescription>
 							) : null}
@@ -78,7 +79,7 @@ export function CreateWorkspaceDialog({ onClose }: { onClose(): void }) {
 								disabled={busy}
 								onClick={onClose}
 							>
-								Cancel
+								{uiText("Cancel", "取消")}
 							</Button>
 							{primary ? (
 								<Button type="button" disabled={busy || primary.disabled} onClick={primary.onClick}>
@@ -110,8 +111,10 @@ function SourceStep({
 	return (
 		<>
 			<DialogHeader>
-				<DialogTitle>New workspace</DialogTitle>
-				<DialogDescription>Choose how to start your workspace.</DialogDescription>
+				<DialogTitle>{uiText("New workspace", "新建工作区")}</DialogTitle>
+				<DialogDescription>
+					{uiText("Choose how to start your workspace.", "选择创建工作区的方式。")}
+				</DialogDescription>
 			</DialogHeader>
 			<ItemGroup className="grid gap-2 sm:grid-cols-2">
 				{sources.map((source, index) => (
@@ -135,8 +138,16 @@ function SourceStep({
 							<SourceIcon source={source} className="size-4" />
 						</SummaryCard.Icon>
 						<SummaryCard.Content>
-							<SummaryCard.Title>{source.metadata.title}</SummaryCard.Title>
-							<SummaryCard.Description>{source.metadata.description}</SummaryCard.Description>
+							<SummaryCard.Title>
+								{source.key === "kilo.work-sessions/local-folder"
+									? uiText(source.metadata.title, "本地文件夹")
+									: source.metadata.title}
+							</SummaryCard.Title>
+							<SummaryCard.Description>
+								{source.key === "kilo.work-sessions/local-folder"
+									? uiText(source.metadata.description, "使用本机已有的文件夹，或新建一个文件夹。")
+									: source.metadata.description}
+							</SummaryCard.Description>
 						</SummaryCard.Content>
 						<ItemActions>
 							<ArrowRightIcon className="text-muted-foreground size-4" aria-hidden="true" />
@@ -146,7 +157,7 @@ function SourceStep({
 			</ItemGroup>
 			<DialogFooter>
 				<Button type="button" variant="outline" onClick={onCancel}>
-					Cancel
+					{uiText("Cancel", "取消")}
 				</Button>
 			</DialogFooter>
 		</>
