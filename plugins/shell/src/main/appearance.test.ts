@@ -34,6 +34,7 @@ describe("appearance (main)", () => {
 		const { appearance, nativeTheme } = await boot();
 
 		expect(appearance.getState()).toEqual(DEFAULT_APPEARANCE);
+		expect(appearance.getState().textSizes).toEqual({ ui: 14, chat: 15 });
 		expect(nativeTheme.setSource).toHaveBeenCalledWith({ source: "light" }, expect.anything());
 		expect(nativeTheme.setChrome).toHaveBeenCalledWith(
 			getThemeChrome(DEFAULT_APPEARANCE.themeId),
@@ -90,13 +91,15 @@ describe("appearance (main)", () => {
 	it("restores saved preferences on the next start", async () => {
 		const storage = createMemoryStorage();
 		const first = await boot(storage);
-		await first.appearance.methods.update({ source: "system", sidebarVibrancy: false });
+		const textSizes = { ui: 13, chat: 14 };
+		await first.appearance.methods.update({ source: "system", sidebarVibrancy: false, textSizes });
 
 		const second = await boot(storage);
 
 		expect(second.appearance.getState()).toMatchObject({
 			source: "system",
 			sidebarVibrancy: false,
+			textSizes,
 		});
 	});
 	it("adopts what an earlier version saved, without its persisted flag", async () => {

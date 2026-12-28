@@ -32,7 +32,7 @@ export const TEXT_SIZE_STORAGE_KEY = "textSize:v1";
 
 export type TextSizes = { ui: number; chat: number };
 export type TextSizeTarget = keyof TextSizes;
-export const DEFAULT_TEXT_SIZES: TextSizes = { ui: 13, chat: 14 };
+export const DEFAULT_TEXT_SIZES: TextSizes = { ui: 14, chat: 15 };
 export const TEXT_SIZE_RANGE = { min: 12, max: 18 } as const;
 export const TEXT_SIZE_CSS_VARS: Record<TextSizeTarget, string> = {
 	ui: "--app-ui-text-size",

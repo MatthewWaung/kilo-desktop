@@ -89,9 +89,9 @@ function ToolTile({
 }
 
 /**
- * How a session starts: the session starter (the composer), then a tile per
- * pane kind it can start with instead. An empty session starts from the New
- * empty session command.
+ * Shows the session starter (the composer), or the tool tiles when the
+ * caller has no starter. An empty session starts from the New empty session
+ * command.
  */
 export function StartWithTool({
 	starter,

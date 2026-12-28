@@ -1,4 +1,4 @@
-import { test as sidemenuTest } from "./sidemenu.js";
+import { allWorkspacesTest as sidemenuTest } from "./sidemenu.js";
 
 /**
  * The side menu with a history too long to fit the window, in an app of its

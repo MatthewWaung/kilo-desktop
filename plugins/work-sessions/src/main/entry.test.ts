@@ -68,7 +68,10 @@ describe("kilo.work-sessions in main", () => {
 			for (const domainObject of [Workspaces, FileWatcher, WorkSessions, Panes, LayoutPresets]) {
 				expect(get.get(domainObject), domainObject.id).not.toBeNull();
 			}
-			expect(kernel.kernelSdk.context.get(HAS_WORKSPACES_KEY)).toBe(false);
+			const state = get.get(Workspaces)!.getState();
+			expect(state.workspaces).toMatchObject([{ name: "默认" }]);
+			expect(state.activeId).toBe(state.workspaces[0]?.id);
+			expect(kernel.kernelSdk.context.get(HAS_WORKSPACES_KEY)).toBe(true);
 			expect(kernel.kernelSdk.context.get(HAS_VCS_KEY)).toBe(false);
 			await get.get(Workspaces)!.methods.checkFolders(undefined);
 			expect(errors).toEqual([]);

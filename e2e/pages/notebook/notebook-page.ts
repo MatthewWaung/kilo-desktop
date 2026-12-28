@@ -5,7 +5,6 @@ import { expect } from "@playwright/test";
 
 import {
 	click,
-	expectElementToBeDisabled,
 	expectElementToBeEnabled,
 	expectElementToBeHidden,
 	expectElementToBeInViewport,
@@ -14,11 +13,8 @@ import {
 	expectElementToHaveAttribute,
 	expectElementToHaveCount,
 	fill,
-	focus,
 	getAttribute,
 	getLocatorByTestId,
-	hover,
-	pressLocatorKeyboard,
 	pressPageKeyboard,
 } from "@anaconda/playwright-utils";
 import { getPage } from "@anaconda/playwright-utils/page-utils";
@@ -67,10 +63,9 @@ export interface NotebookWorkspace {
 }
 
 /**
- * Page object for kilo.notebook's Notebook panes: the launcher tile, the pane
- * tab, the frame, and the states it swaps that frame for. The launcher tile
- * starts a new session; in an open session the header's + menu and the
- * Open notebook command add a pane beside the current ones.
+ * Page object for kilo.notebook's Notebook panes: the pane tab, the frame,
+ * and the states it swaps that frame for. The open command can start a new
+ * session; in an open session it and the header's + menu add a pane.
  */
 export class NotebookPage {
 	readonly #shortcuts: KeyboardShortcutsPage;
@@ -90,10 +85,8 @@ export class NotebookPage {
 	// --- Locators ---
 
 	private readonly launcher = () => getLocatorByTestId(notebookLocators.launcher);
-	private readonly launcherEntry = () => getLocatorByTestId(`launcher-pane-${NOTEBOOK_KIND}`);
-	private readonly launcherShortcut = () =>
-		this.launcherEntry().getByTestId("launcher-pane-shortcut");
-	private readonly launcherHeadline = () => getLocatorByTestId("launcher-headline");
+	private readonly openNotebookCommand = () =>
+		getLocatorByTestId(`command-palette-item-${notebookData.command.key}`);
 	private readonly workbench = () =>
 		getLocatorByTestId(notebookLocators.sessionWorkbench, { onlyVisible: true });
 	private readonly pane = (paneId: string) => getLocatorByTestId(`chat-pane-${paneId}`);
@@ -120,69 +113,36 @@ export class NotebookPage {
 	}
 
 	async verifyNotebookAvailable(): Promise<void> {
-		const entry = this.launcherEntry();
-		await expectElementToBeVisible(entry, "The launcher should offer a Notebook pane");
-		await expectElementToBeEnabled(entry, {
+		await this.#shortcuts.openCommandPalette();
+		await this.#waitForNotebookCommand();
+		await this.#shortcuts.closeCommandPalette();
+		await expectElementToHaveCount(getLocatorByTestId("command-palette"), 0, {
+			message: "Closing the palette should stop it intercepting the open-notebook shortcut",
+		});
+	}
+
+	async #waitForNotebookCommand(): Promise<void> {
+		await expectElementToBeEnabled(this.openNotebookCommand(), {
 			message: "A signed-in user should be able to open a notebook",
 			timeout: accountData.settledTimeoutMs,
 		});
 	}
 
-	/** The launcher tile names the pane and shows its chord once hovered. */
-	async verifyLauncherCard(): Promise<void> {
-		const entry = this.launcherEntry();
-		await expectElementToBeVisible(entry, "The launcher should offer a Notebook pane");
-		await expectElementToBeEnabled(entry, {
-			message: "A signed-in user should be able to open a notebook",
-			timeout: accountData.settledTimeoutMs,
-		});
-		await expectElementToContainText(entry, notebookData.title, {
-			message: "The Notebook tile should display its title",
-		});
-		const shortcutOpacity = (): Promise<number> =>
-			this.launcherShortcut().evaluate((element) => Number(getComputedStyle(element).opacity));
-		await hover(this.launcherHeadline());
-		await expect
-			.poll(shortcutOpacity, {
-				message: "The Notebook tile's shortcut should stay hidden until the tile is hovered",
-			})
-			.toBeLessThan(0.1);
-		await hover(entry);
-		await expect
-			.poll(shortcutOpacity, {
-				message: "Hovering the Notebook tile should reveal its open shortcut",
-			})
-			.toBeGreaterThan(0.9);
-	}
-
-	/** Starts a session with a notebook from the launcher tile; returns the pane id. */
+	/** Starts a new session with a notebook from the command palette. */
 	async launchNotebook(): Promise<string> {
-		const existing = await this.#paneTabIds();
-		await expectElementToBeEnabled(this.launcherEntry(), {
-			message: "A signed-in user should be able to open a notebook",
-			timeout: accountData.settledTimeoutMs,
-		});
-		await click(this.launcherEntry());
-		await expectElementToBeVisible(
-			this.workbench(),
-			"Choosing Notebook should open a session with a notebook",
-		);
+		const paneId = await this.openNotebookFromCommand();
 		await this.#rememberSession();
-		return this.#waitForNewPaneId(existing);
+		return paneId;
 	}
 
-	/** Starts a session with a notebook from the tile's Enter shortcut; returns the pane id. */
+	/** Starts a new session with a notebook from its keyboard shortcut. */
 	async launchNotebookWithKeyboard(): Promise<string> {
 		const existing = await this.#paneTabIds();
-		await expectElementToBeVisible(
-			this.launcherEntry(),
-			"The launcher should offer a Notebook pane",
-		);
-		await focus(this.launcherEntry());
-		await pressLocatorKeyboard(this.launcherEntry(), "Enter");
+		await this.verifyNotebookAvailable();
+		await pressPageKeyboard("ControlOrMeta+Shift+J");
 		await expectElementToBeVisible(
 			this.workbench(),
-			"Enter on the Notebook tile should open a session with a notebook",
+			"The open-notebook shortcut should open a new session with a notebook",
 		);
 		await this.#rememberSession();
 		return this.#waitForNewPaneId(existing);
@@ -217,11 +177,12 @@ export class NotebookPage {
 		await this.#rememberSession();
 	}
 
-	/** Runs Open notebook from the palette in the open session; returns the new pane id. */
+	/** Runs Open notebook from the palette; returns the new pane id. */
 	async openNotebookFromCommand(): Promise<string> {
 		const existing = await this.#paneTabIds();
 		await this.#shortcuts.openCommandPalette();
-		await click(getLocatorByTestId(`command-palette-item-${notebookData.command.key}`));
+		await this.#waitForNotebookCommand();
+		await click(this.openNotebookCommand());
 		// The shortcut guard ignores keys while any dialog content is still mounted.
 		await expectElementToHaveCount(getLocatorByTestId("command-palette"), 0, {
 			message: "The command palette should unmount once a command runs",
@@ -517,12 +478,11 @@ export class NotebookPage {
 	}
 
 	async verifyNotebookNeedsSignIn(): Promise<void> {
-		const entry = this.launcherEntry();
-		await expectElementToBeVisible(entry, "The launcher should offer a Notebook pane");
-		await expectElementToBeDisabled(
-			entry,
-			"A signed-out user should not be able to open a notebook",
-		);
+		await this.#shortcuts.openCommandPalette();
+		await expectElementToHaveCount(this.openNotebookCommand(), 0, {
+			message: "The open-notebook command should not be available to a signed-out user",
+		});
+		await this.#shortcuts.closeCommandPalette();
 	}
 
 	/** The frame is the notebook app, titled and allowed the capabilities it uses, not sandboxed. */

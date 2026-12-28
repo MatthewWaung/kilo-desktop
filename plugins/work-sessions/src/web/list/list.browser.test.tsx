@@ -125,6 +125,7 @@ describe("session list", () => {
 
 		await expect.element(list().getByTestId("session-list-pinned-toggle")).toBeVisible();
 		await expect.element(row("Pinned work")).toBeVisible();
+		await expect.element(list().getByTestId("session-list-active-toggle")).not.toBeInTheDocument();
 		await expect.element(row("Fix login")).toBeVisible();
 		await expect.element(row("Old idea")).not.toBeInTheDocument();
 
@@ -531,16 +532,22 @@ describe("view options", () => {
 		await expect.element(row("Fix login").getByTestId("row-badge-a")).not.toBeInTheDocument();
 	});
 
-	it("collapses and expands every shelf", async () => {
-		await renderWorkSessions({ workSessions: [workSession("a", { title: "Fix login" })] });
+	it("collapses and expands labeled shelves without hiding ordinary sessions", async () => {
+		await renderWorkSessions({
+			workSessions: [
+				workSession("a", { title: "Fix login" }),
+				workSession("b", { title: "Pinned work", pinned: true }),
+			],
+		});
 
 		await page.getByTestId("session-list-view-menu").click();
 		await page.getByRole("menuitem", { name: "Collapse All" }).click();
-		await expect.element(row("Fix login")).not.toBeInTheDocument();
+		await expect.element(row("Pinned work")).not.toBeInTheDocument();
+		await expect.element(row("Fix login")).toBeVisible();
 
 		await page.getByTestId("session-list-view-menu").click();
 		await page.getByRole("menuitem", { name: "Expand All" }).click();
-		await expect.element(row("Fix login")).toBeVisible();
+		await expect.element(row("Pinned work")).toBeVisible();
 	});
 
 	it("shows a session's details on hover", async () => {

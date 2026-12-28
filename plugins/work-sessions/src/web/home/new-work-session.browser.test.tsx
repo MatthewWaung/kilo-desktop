@@ -45,6 +45,8 @@ describe("the New Session page and its commands", () => {
 			workspaces: [workspace("w-app", "App"), workspace("w-docs", "Docs")],
 			activeWorkspaceId: "w-app",
 		});
+		await page.getByTestId("session-list-workspace-filter").click();
+		await page.getByRole("option", { name: /All workspaces/ }).click();
 		await row("Fix login").getByTestId("session-list-item-trigger").click();
 
 		await run("new-work-session");

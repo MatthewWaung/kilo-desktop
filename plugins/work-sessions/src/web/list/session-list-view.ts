@@ -590,7 +590,7 @@ function pushBuiltInSections(
 			if (active.length > 0) {
 				sections.push({
 					key: "active",
-					label: uiText("Active", "活跃"),
+					label: null,
 					tone: "active",
 					rows: toRows(active),
 				});

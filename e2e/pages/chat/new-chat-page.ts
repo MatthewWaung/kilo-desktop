@@ -9,8 +9,8 @@ import {
 import { expect } from "@playwright/test";
 
 import { boxOf } from "../../utils/boxes.js";
+import { runFromCommandPalette } from "../shell/command-palette.js";
 import {
-	AGENT_PANE_KIND,
 	clearActiveWorkspace,
 	openAgentPaneInNewSession,
 	openNewSession,
@@ -20,8 +20,7 @@ import {
 /**
  * A new chat before its first message. On the New Session page it is
  * kilo.chat's session starter under the welcome headline and where the
- * session runs, with the other pane kinds (when any plugin adds them)
- * offered as tools below.
+ * session runs. The starter has no tool tiles below it.
  * An Agent pane added to an existing session from its header is the in-pane
  * draft, its composer docked at the bottom of the pane.
  */
@@ -33,11 +32,9 @@ export class NewChatPage {
 	private readonly starterInput = () => this.starter().getByTestId("kilo-composer-input");
 	private readonly location = () => this.launcher().getByTestId("launcher-location");
 	private readonly workspaceField = () =>
-		this.location().getByRole("group", { name: "Workspace", exact: true });
+		this.location().getByRole("group", { name: /^(Workspace|工作区)$/ });
 	private readonly workspaceSelector = () =>
-		this.workspaceField().getByTestId("launcher-workspace-selector");
-	private readonly toolTile = (paneKind: string) =>
-		this.launcher().getByTestId(`launcher-pane-${paneKind}`);
+		this.location().getByTestId("launcher-workspace-selector");
 	private readonly agentPane = () => getLocatorByTestId("kilo-agent-pane", { onlyVisible: true });
 	// Exactly one shows at a time: the launcher and an open session's canvas
 	// never share the window, and hidden ones are filtered out.
@@ -45,13 +42,13 @@ export class NewChatPage {
 		getLocatorByTestId("kilo-session-starter").or(this.agentPane());
 	private readonly thread = () => this.agentPane().getByTestId("kilo-chat-thread");
 	private readonly dockedComposer = () => this.agentPane().getByTestId("kilo-composer-dock");
-	private readonly messageInput = () => getLocatorByRole("textbox", { name: "Message input" });
-	private readonly addAttachment = () => getLocatorByRole("button", { name: "Add attachment" });
+	private readonly messageInput = () => getLocatorByTestId("kilo-composer-input");
+	private readonly addAttachment = () =>
+		getLocatorByRole("button", { name: /^(Add attachment|添加附件)$/ });
 	private readonly sendButton = () => getLocatorByTestId("kilo-composer-send");
 
-	/** The New Session page outside any workspace. */
-	async openNewSessionPage(): Promise<void> {
-		await clearActiveWorkspace();
+	async openNewSessionPage({ keepWorkspace = false } = {}): Promise<void> {
+		if (!keepWorkspace) await clearActiveWorkspace();
 		await openNewSession();
 	}
 
@@ -80,8 +77,8 @@ export class NewChatPage {
 		await openNewSessionInNewWorkspace(folderPath, name);
 	}
 
-	async launchTool(paneKind: string): Promise<void> {
-		await click(this.toolTile(paneKind));
+	async runToolCommand(commandKey: string): Promise<void> {
+		await runFromCommandPalette(commandKey);
 	}
 
 	/** Before the first message: the starter shows and no Agent pane or transcript exists yet. */
@@ -157,28 +154,9 @@ export class NewChatPage {
 		});
 	}
 
-	async verifyToolTileBelowStarter(paneKind: string, title: string): Promise<void> {
-		const tile = this.toolTile(paneKind);
-		await expectElementToBeVisible(tile, `The New Session page should show the ${title} shortcut`);
-		await expectElementToBeVisible(
-			tile.getByText(title, { exact: true }),
-			`The ${title} shortcut should display its title`,
-		);
-		const starter = await boxOf(this.starter(), "The session starter");
-		const shortcut = await boxOf(tile, `The ${title} shortcut`);
-		expect(
-			shortcut.y,
-			`The ${title} shortcut should sit below the session starter`,
-		).toBeGreaterThanOrEqual(starter.y + starter.height);
-	}
-
-	/**
-	 * The Agent is the starter itself, so it is never offered as a tool to
-	 * start with (the other pane kinds return with their plugins).
-	 */
-	async verifyAgentNotOfferedAsTool(): Promise<void> {
-		await expectElementToHaveCount(getLocatorByTestId(`launcher-pane-${AGENT_PANE_KIND}`), 0, {
-			message: "The New Session page should not offer an Agent pane: the starter is the agent",
+	async verifyNoToolTiles(): Promise<void> {
+		await expectElementToHaveCount(this.launcher().getByTestId(/^launcher-pane-/), 0, {
+			message: "The New Session page should not offer tool tiles below the composer",
 		});
 	}
 

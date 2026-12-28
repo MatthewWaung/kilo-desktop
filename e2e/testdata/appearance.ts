@@ -12,7 +12,7 @@ const interfaceTextSize: TextSizeSetting = {
 	title: "Interface text size",
 	resetLabel: "Reset interface text size",
 	cssVar: "--app-ui-text-size",
-	defaultPx: 13,
+	defaultPx: 14,
 };
 
 const chatTextSize: TextSizeSetting = {
@@ -20,7 +20,7 @@ const chatTextSize: TextSizeSetting = {
 	title: "Chat text size",
 	resetLabel: "Reset chat text size",
 	cssVar: "--app-chat-text-size",
-	defaultPx: 14,
+	defaultPx: 15,
 };
 
 export const appearanceData = {
@@ -32,7 +32,7 @@ export const appearanceData = {
 		themeId: "kilo",
 		accentId: "theme",
 		sidebarVibrancy: true,
-		textSizes: { ui: 13, chat: 14 },
+		textSizes: { ui: interfaceTextSize.defaultPx, chat: chatTextSize.defaultPx },
 	},
 	// The default Light theme uses 64% glass opacity.
 	sidebarVibrancy: {

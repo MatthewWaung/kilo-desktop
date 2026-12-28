@@ -73,8 +73,7 @@ export class SidemenuPage {
 		getLocatorByTestId(SESSION_LIST.workspaceUnscopedCommandTestId);
 	private readonly workspaceFormDialog = () =>
 		getLocatorByTestId(SESSION_LIST.workspaceFormDialogTestId);
-	private readonly workspaceFilter = () =>
-		getLocatorByRole("combobox", { name: sessionListData.workspaceFilterLabel });
+	private readonly workspaceFilter = () => getLocatorByTestId(SESSION_LIST.workspaceFilterTestId);
 	private readonly unavailableWarning = () =>
 		getLocatorByTestId(SESSION_LIST.workspaceFilterUnavailableIndicatorTestId);
 
@@ -208,7 +207,7 @@ export class SidemenuPage {
 	/** The filter's trigger reads "All workspaces" while it is focused on none. */
 	async verifyFilterShowsAllWorkspaces(): Promise<void> {
 		await expectElementToBeVisible(
-			this.workspaceFilter().getByText(sessionListData.allWorkspacesLabel, { exact: true }),
+			this.workspaceFilter().getByText(/^(All workspaces|全部工作区)$/),
 			"The filter should fall back to All workspaces",
 		);
 	}

@@ -13,6 +13,7 @@ import {
 import { getPage } from "@anaconda/playwright-utils/page-utils";
 import type { FrameLocator, Locator } from "@playwright/test";
 
+import { runFromCommandPalette } from "../shell/command-palette.js";
 import { createAndActivateWorkspace } from "../work-sessions/new-work-session-page.js";
 
 const TERMINAL_KIND = "kilo.terminal/terminal";
@@ -33,7 +34,7 @@ export class TerminalPage {
 			getLocatorByTestId("workbench-launcher"),
 			"New session should open the launcher",
 		);
-		await click(getLocatorByTestId(`launcher-pane-${TERMINAL_KIND}`));
+		await runFromCommandPalette("kilo.terminal/open");
 		await expectElementToBeVisible(
 			getLocatorByTestId("session-workbench", { onlyVisible: true }),
 			"Starting a terminal session should open it",

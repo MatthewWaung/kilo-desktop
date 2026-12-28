@@ -135,7 +135,7 @@ test.describe("Side menu with sessions @packaged", () => {
 		await sidemenuPage.verifySearchMessageAbsent("No results.");
 
 		await sidemenuPage.selectSearchScopeWorkspaces();
-		await sidemenuPage.verifySearchMessage("No workspaces yet.");
+		await sidemenuPage.verifySearchListsWorkspace("默认");
 
 		// Leave the dialog closed, or it covers the rows that teardown deletes.
 		await sidemenuPage.closeWithEscape();

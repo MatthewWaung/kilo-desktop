@@ -125,13 +125,18 @@ const kindsPlugin = {
 	},
 };
 
-function renderNewSession(
-	options: { isolation?: IsolationOptions | null; workSessions?: WorkSession[] } = {},
-) {
+function renderNewSession({
+	withStarter = true,
+	...options
+}: {
+	withStarter?: boolean;
+	isolation?: IsolationOptions | null;
+	workSessions?: WorkSession[];
+} = {}) {
 	return renderWorkSessions({
 		workspaces: [workspace("w-app", "App")],
 		activeWorkspaceId: "w-app",
-		guests: [starterPlugin, kindsPlugin],
+		guests: withStarter ? [starterPlugin, kindsPlugin] : [kindsPlugin],
 		...options,
 	});
 }
@@ -240,20 +245,15 @@ describe("the New Session page with a session starter", () => {
 		}
 	});
 
-	it("offers the other pane kinds under the starter, their shortcuts shown on hover", async () => {
+	it("shows the starter without tool tiles below it", async () => {
 		await renderNewSession();
 
-		const terminal = page.getByTestId("launcher-pane-test.kinds/terminal");
-		await expect.element(terminal.getByText("Terminal", { exact: true })).toBeVisible();
-		await terminal.hover();
-		await expect.element(page.getByText("Run commands in an interactive shell.")).toBeVisible();
-		expect(page.getByTestId("launcher-pane-test.kinds/agent").query()).toBeNull();
-		expect(follows(page.getByTestId("test-starter").element(), terminal.element())).toBe(true);
-		expect(page.getByTestId("launcher-start-session").query()).toBeNull();
+		await expect.element(page.getByTestId("test-starter")).toBeVisible();
+		expect(page.getByTestId(/^launcher-pane-test\.kinds\//).elements()).toHaveLength(0);
 	});
 
-	it("shows why a tool can't be started in its place", async () => {
-		await renderNewSession();
+	it("shows why a tool can't be started when there is no starter", async () => {
+		await renderNewSession({ withStarter: false });
 
 		const notebook = page.getByTestId("launcher-pane-test.kinds/notebook");
 		await expect.element(notebook).toBeDisabled();
@@ -263,7 +263,7 @@ describe("the New Session page with a session starter", () => {
 
 	it("shows a tool's open shortcut as keycaps on hover, and only for tools that have one", async () => {
 		await page.viewport(1280, 800);
-		await renderNewSession();
+		await renderNewSession({ withStarter: false });
 
 		const terminal = page.getByTestId("launcher-pane-test.kinds/terminal");
 		const keys = terminal.getByTestId("launcher-pane-shortcut");
@@ -299,8 +299,11 @@ describe("the New Session page with a session starter", () => {
 		await vi.waitFor(() => expect(window().getState().activeWorkSessionId).toBe("wses_1"), WAIT);
 	});
 
-	it("starts and opens a session with a tool where the location row says", async () => {
-		const { workSessions, window } = await renderNewSession({ isolation: REPOSITORY });
+	it("starts and opens a session with a tool tile when there is no starter", async () => {
+		const { workSessions, window } = await renderNewSession({
+			isolation: REPOSITORY,
+			withStarter: false,
+		});
 		await expect.element(page.getByTestId("git-draft-mode-trigger")).toBeVisible();
 
 		await page.getByTestId("launcher-pane-test.kinds/terminal").click();
@@ -373,17 +376,16 @@ describe("the New Session page while a worktree is being created", () => {
 	}
 
 	it("says so over the page, which takes no input until the session is open", async () => {
-		const { workSessions, window } = await inNewWorktree();
+		const { host, workSessions, window } = await inNewWorktree();
 		const release = workSessions.holdNextCreate();
 
-		await page.getByTestId("launcher-pane-test.kinds/terminal").click();
+		await host.renderer.commands.execute("test.kinds/open-terminal");
 
 		const progress = page.getByTestId("launcher-isolation-progress");
 		await expect.element(progress).toHaveTextContent("Creating a worktree from main…");
 		await userEvent.keyboard("{Escape}");
 		await expect.element(progress).toBeVisible();
 		await expect.element(page.getByTestId("launcher-body")).toHaveAttribute("inert");
-		await expect.element(page.getByTestId("launcher-pane-test.kinds/terminal")).toBeDisabled();
 		await expect.element(page.getByTestId("launcher-workspace-selector")).toBeDisabled();
 		expect(lastProps()?.starting).toBe(true);
 
@@ -399,7 +401,7 @@ describe("the New Session page while a worktree is being created", () => {
 
 		await page.getByRole("button", { name: "Send" }).click();
 		await vi.waitFor(() => expect(workSessions.calls.create).toHaveBeenCalledTimes(1), WAIT);
-		await expect.element(page.getByTestId("launcher-pane-test.kinds/terminal")).toBeDisabled();
+		await expect.element(page.getByTestId("launcher-body")).toHaveAttribute("inert");
 		await expect(lastProps()!.start()).rejects.toThrow("A session is already starting.");
 
 		release();

@@ -13,6 +13,8 @@ import type { LayoutPresetsState } from "../../contracts/ui/layout-presets";
 export interface PersistedWorkspaces extends Record<string, unknown> {
 	workspaces: Workspace[];
 	activeId: string | null;
+	/** First-run workspace setup was handled; a removed starter must not come back. */
+	defaultWorkspaceInitialized?: boolean;
 	/** Set once origin's workspaces have been read (or there were none to read). */
 	importedFromOrigin: boolean;
 	/** Set once an import by this release (or its check of an earlier one) read origin. */

@@ -1,7 +1,7 @@
 import { ChatComposerPage } from "../../pages/chat/chat-composer-page.js";
 import { ChatModelSelectorPage } from "../../pages/chat/chat-model-selector-page.js";
 import { ChatStubProviderPage } from "../../pages/chat/chat-stub-provider-page.js";
-import { test as sidemenuTest } from "./sidemenu.js";
+import { allWorkspacesTest as sidemenuTest } from "./sidemenu.js";
 
 /**
  * The side menu with a chat that is still working, in an app of its own: the

@@ -53,19 +53,24 @@ async function boot(
 		plugins?: PluginRegistration[];
 		logger?: KernelLogger;
 		documentsDirectory?: string | null;
+		defaultWorkspaceDirectory?: string;
+		withCore?: boolean;
 	} = {},
 ) {
 	const storage = options.storage ?? createMemoryStorage("/data/kilo.work-sessions");
 	let id = 0;
-	const { kernel, workspaces } = await bootWorkSessions({
+	const { kernel, workspaces, workSessions } = await bootWorkSessions({
 		storage,
-		core: false,
+		...(options.withCore ? {} : { core: false as const }),
 		...(options.plugins ? { plugins: options.plugins } : {}),
 		...(options.logger ? { logger: options.logger } : {}),
 		options: {
 			workspaces: () => ({
 				createId: () => `id-${++id}`,
 				now: () => 1_000,
+				...(options.defaultWorkspaceDirectory
+					? { defaultWorkspaceDirectory: options.defaultWorkspaceDirectory }
+					: {}),
 				...(options.originDatabase ? { originDatabase: options.originDatabase } : {}),
 				...(options.loadSqlite ? { loadSqlite: options.loadSqlite } : {}),
 				...(options.documentsDirectory === undefined
@@ -78,8 +83,91 @@ async function boot(
 	for (const name of ["created", "updated", "deleted"] as const) {
 		workspaces.on(name, (change) => events.push({ name, change }));
 	}
-	return { kernel, workspaces, events, storage };
+	return { kernel, workspaces, workSessions, events, storage };
 }
+
+describe("first-run workspace", () => {
+	it("opens an empty profile with a selected workspace in its own folder", async () => {
+		const defaultWorkspaceDirectory = path.join(root, "default-workspace");
+		const { kernel, workspaces, workSessions } = await boot({
+			defaultWorkspaceDirectory,
+			withCore: true,
+			originDatabase: path.join(root, "absent.db"),
+		});
+		try {
+			const state = workspaces.getState();
+			expect(state.workspaces).toMatchObject([
+				{
+					name: "默认",
+					folders: [{ path: defaultWorkspaceDirectory, isPrimary: true }],
+				},
+			]);
+			expect(state.activeId).toBe(state.workspaces[0]?.id);
+			await expect(readdir(defaultWorkspaceDirectory)).resolves.toEqual([]);
+			for (const title of ["First", "Second"]) {
+				const session = await workSessions.methods.create({ workspaceId: state.activeId, title });
+				await expect(workSessions.methods.createChat({ id: session.id })).resolves.toMatchObject({
+					directory: defaultWorkspaceDirectory,
+				});
+			}
+		} finally {
+			await kernel.stop();
+		}
+	});
+
+	it("preserves deselection and removal across launches without deleting files", async () => {
+		const defaultWorkspaceDirectory = path.join(root, "default-workspace");
+		const { kernel, workspaces, storage } = await boot({ defaultWorkspaceDirectory });
+		const starter = workspaces.getState().workspaces[0]!;
+		const note = path.join(defaultWorkspaceDirectory, "note.txt");
+		try {
+			await writeFile(note, "keep me");
+			await workspaces.methods.setActive({ id: null });
+		} finally {
+			await kernel.stop();
+		}
+
+		const reopened = await boot({ storage, defaultWorkspaceDirectory });
+		try {
+			expect(reopened.workspaces.getState()).toMatchObject({
+				workspaces: [starter],
+				activeId: null,
+			});
+			await reopened.workspaces.methods.remove({ id: starter.id });
+		} finally {
+			await reopened.kernel.stop();
+		}
+
+		const afterRemoval = await boot({ storage, defaultWorkspaceDirectory });
+		try {
+			expect(afterRemoval.workspaces.getState()).toMatchObject({ workspaces: [], activeId: null });
+			await expect(readdir(defaultWorkspaceDirectory)).resolves.toEqual(["note.txt"]);
+		} finally {
+			await afterRemoval.kernel.stop();
+		}
+	});
+
+	it("keeps an existing workspace and its saved selection", async () => {
+		const app = await folder("existing");
+		const { kernel, workspaces, storage } = await boot();
+		const selected = await workspaces.methods.create({ folders: [{ path: app, isPrimary: true }] });
+		await workspaces.methods.setActive({ id: selected.id });
+		await kernel.stop();
+
+		const reopened = await boot({
+			storage,
+			defaultWorkspaceDirectory: path.join(root, "default-workspace"),
+		});
+		try {
+			expect(reopened.workspaces.getState()).toMatchObject({
+				workspaces: [selected],
+				activeId: selected.id,
+			});
+		} finally {
+			await reopened.kernel.stop();
+		}
+	});
+});
 
 describe("creating workspaces", () => {
 	it("names a workspace after its primary folder and resolves its folders", async () => {
@@ -612,6 +700,25 @@ describe("importing origin's workspaces", () => {
 		await workspaces.methods.remove({ id: "w1" });
 		const relaunched = await boot({ storage, originDatabase: database });
 		expect(relaunched.workspaces.getState().workspaces).toEqual([]);
+	});
+
+	it("keeps imported projects instead of creating or selecting a starter", async () => {
+		const app = await folder("app");
+		const database = await originDatabase([{ id: "w1", name: "App", folders: [app] }]);
+		const defaultWorkspaceDirectory = path.join(root, "default-workspace");
+		const { kernel, workspaces } = await boot({
+			originDatabase: database,
+			defaultWorkspaceDirectory,
+		});
+		try {
+			expect(workspaces.getState()).toMatchObject({
+				workspaces: [{ id: "w1", name: "App" }],
+				activeId: null,
+			});
+			await expect(readdir(defaultWorkspaceDirectory)).rejects.toMatchObject({ code: "ENOENT" });
+		} finally {
+			await kernel.stop();
+		}
 	});
 
 	it("imports a workspace that had no colour", async () => {

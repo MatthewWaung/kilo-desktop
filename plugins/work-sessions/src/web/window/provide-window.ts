@@ -12,6 +12,7 @@ import {
 	WorkSessions,
 	WorkSessionsView,
 	WorkSessionsWindow,
+	Workspaces,
 	type WorkSessionsWindowState,
 } from "../../contracts";
 import { requestLauncherFocus } from "../home/launcher-focus";
@@ -39,8 +40,9 @@ export interface WindowOptions {
 
 /**
  * The window's `WorkSessionsWindow`: what it is looking at. Only the
- * workspace focus is remembered (per window, in localStorage); every launch
- * opens on the New Session page with no work session or view shown. Opening
+ * workspace focus is remembered (per window, in localStorage); a new window
+ * without a saved focus starts with the profile's selected workspace. Every
+ * launch opens on the New Session page with no work session or view shown. Opening
  * or closing a work session, or showing a work sessions view, also brings the
  * window back to the home view. Opening a work session the list's workspace
  * focus hides (one started in another workspace from the New Session page, or
@@ -61,9 +63,12 @@ export function provideWorkSessionsWindow(sdk: PluginSdk, options: WindowOptions
 		WorkSessionsWindow,
 		(ctx) => {
 			windowCtx = ctx;
+			const saved = readSavedWindow(windowId);
 			return {
 				initialState: {
-					...readSavedWindow(windowId),
+					focus: saved
+						? saved.focus
+						: (ctx.domainObjects.get(Workspaces)?.getState().activeId ?? null),
 					activeWorkSessionId: null,
 					view: null,
 					detachedViews: [],

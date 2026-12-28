@@ -6,7 +6,7 @@ import { SIGNED_OUT_LAUNCH_ENV } from "../../testdata/account.js";
 test.use({ appLaunchEnv: SIGNED_OUT_LAUNCH_ENV });
 
 test.describe("Notebook signed out @smoke @packaged", () => {
-	test("offers a Notebook pane that asks a signed-out user to sign in", async ({
+	test("does not offer the Open notebook command to a signed-out user", async ({
 		appShellPage,
 		notebookPage,
 	}) => {

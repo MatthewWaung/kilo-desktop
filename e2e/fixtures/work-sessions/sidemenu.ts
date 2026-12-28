@@ -20,4 +20,15 @@ export const test = workSessionsTest.extend<{ sidemenuPage: SidemenuPage }>({
 	},
 });
 
+/** Tests with unscoped or cross-workspace rows start with the All filter. */
+export const allWorkspacesTest = test.extend<{ allWorkspacesFocus: void }>({
+	allWorkspacesFocus: [
+		async ({ sidemenuPage }, use) => {
+			await sidemenuPage.focusAllWorkspacesInFilter();
+			await use();
+		},
+		{ auto: true },
+	],
+});
+
 export const { expect } = test;

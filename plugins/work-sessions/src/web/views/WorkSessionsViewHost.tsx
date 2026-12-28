@@ -85,7 +85,7 @@ function useMainWindowFocus(): string | null {
 			window.addEventListener("storage", onStorage);
 			return () => window.removeEventListener("storage", onStorage);
 		},
-		() => (navigator ? null : readSavedWindow(mainId, false).focus),
+		() => (navigator ? null : (readSavedWindow(mainId, false)?.focus ?? null)),
 	);
 	return navigator ? (ownFocus ?? null) : savedFocus;
 }

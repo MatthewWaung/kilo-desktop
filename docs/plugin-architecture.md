@@ -555,6 +555,8 @@ purpose as third-party surfaces: `kilo.core/mcp-server`, `kilo.chat/mcp-app`,
 Keep these current in the same change as the work: add what a change leaves
 open, delete what it settles.
 
+**Settled here:** A profile with no workspace after adoption gets one app-managed starter workspace. Existing workspaces and saved window focus take precedence; removing the starter does not recreate it.
+
 **Open decisions**
 
 | Question                           | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -720,6 +722,7 @@ ones, are gone. Names are today's.
 | 95 | `kilo.shell` opens home without a first-run tour by default. The account area offers pending terms in the sidebar. Only explicit acceptance starts the gated Kilo service. The tour remains available through the development override and test fixtures. |
 | 96 | `kilo.shell` owns the MoreCup AI setup dialog. It saves a custom provider through `kilo.core/models` after explicit consent. `kilo.chat` opens the dialog from the session starter and limits the desktop picker to the connected models in the preset. The first available preset model is the default until a user selects another. |
 | 97 | The web renderer declares Simplified Chinese (`zh-CN`) as its default document language. Plugins use the shared UI locale helper for their built-in copy, with English fallback. Shell resolves known settings labels by stable contribution key so that translated labels are searchable alongside the originals. |
+| 98 | `kilo.work-sessions` provisions a normal workspace in a dedicated app-managed folder once, after workspace adoption and origin import. It stores the selection in `Workspaces`, and `WorkSessionsWindow` uses it only when it has no saved focus. New sessions reuse the existing workspace placement and pane contributions. |
 
 ---
 

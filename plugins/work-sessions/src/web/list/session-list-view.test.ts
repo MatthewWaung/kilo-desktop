@@ -278,7 +278,7 @@ describe("buildSessionListSections", () => {
 		});
 
 		expect(sections.map((section) => section.key)).toEqual(["active", "archived"]);
-		expect(sections[0]?.label).toBe("Active");
+		expect(sections[0]?.label).toBeNull();
 		expect(sections[0]?.rows.map((row) => row.id)).toEqual(["local-ses-2", "local-ses-1"]);
 		expect(sections[1]?.rows.map((row) => row.id)).toEqual(["local-ses-4", "local-ses-3"]);
 	});
@@ -510,7 +510,7 @@ describe("buildSessionListSections", () => {
 
 		expect(sections.map((section) => [section.key, section.label])).toEqual([
 			["pinned", "Pinned"],
-			["active", "Active"],
+			["active", null],
 			["archived", "Archived"],
 		]);
 		expect(sections.find((section) => section.key === "pinned")?.rows.map((row) => row.id)).toEqual(

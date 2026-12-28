@@ -13,7 +13,6 @@ const legacyWindowKey = (windowId: string) => `kilo.workbench.navigator:${window
 /** Origin's session list view, whose workspace filter a first run adopts. */
 const ORIGIN_LIST_VIEW_KEY = "kilo-ui.session-list-view:v1";
 
-const EMPTY: SavedWindow = { focus: null };
 const text = (value: unknown) => (typeof value === "string" ? value : null);
 
 function readJson(key: string): Record<string, unknown> | null {
@@ -24,17 +23,17 @@ function readJson(key: string): Record<string, unknown> | null {
 }
 
 /**
- * A window's saved state. A first run takes kilo.workbench's saved focus,
- * else (with `adoptOrigin`) origin's session-list workspace filter.
+ * The saved focus, including an explicit All workspaces (`focus: null`). A
+ * window with no saved focus can start at the profile's selected workspace.
  */
-export function readSavedWindow(windowId: string, adoptOrigin = true): SavedWindow {
+export function readSavedWindow(windowId: string, adoptOrigin = true): SavedWindow | null {
 	try {
 		const saved = readJson(savedWindowKey(windowId)) ?? readJson(legacyWindowKey(windowId));
 		if (saved) return { focus: text(saved.focus) };
-		if (!adoptOrigin) return EMPTY;
-		return { focus: text(readJson(ORIGIN_LIST_VIEW_KEY)?.focus) || null };
+		const origin = adoptOrigin ? readJson(ORIGIN_LIST_VIEW_KEY) : null;
+		return origin && "focus" in origin ? { focus: text(origin.focus) || null } : null;
 	} catch {
-		return EMPTY;
+		return null;
 	}
 }
 

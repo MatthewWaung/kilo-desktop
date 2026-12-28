@@ -1,4 +1,4 @@
-import { test as sidemenuTest } from "./sidemenu.js";
+import { allWorkspacesTest as sidemenuTest } from "./sidemenu.js";
 
 /**
  * The side menu's negative scenarios, in an app of their own: they delete the

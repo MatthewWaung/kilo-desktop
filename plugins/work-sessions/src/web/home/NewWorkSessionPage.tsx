@@ -228,9 +228,9 @@ function LocationRow({
  * all applies to: the starter, the tools and an empty session. A
  * `kilo.work-sessions/work-session-starter` (kilo.chat's composer) starts it with a
  * first message: its first send creates the session there and opens it.
- * Under it, sessions start without spending tokens: with a tool (each pane
- * kind offered for new sessions, `pane-kind` `launch.newSession`, but
- * the starter's own) or empty. A `new-work-session-option` may take the place of the
+ * Without a starter, the page offers tool tiles for pane kinds with
+ * `launch.newSession`. In either case, commands can start an empty session or
+ * a session with a tool. A `new-work-session-option` may take the place of the
  * read-only branch (kilo.git's branch picker) or, for a folder not under version
  * control, of the isolation control (kilo.git's Initialize Git).
  */
@@ -322,7 +322,7 @@ export function NewWorkSessionPage() {
 						/>
 					) : null
 				}
-				kinds={kinds.newSession.filter((kind) => kind.id !== starter?.metadata.paneKind)}
+				kinds={starter ? [] : kinds.newSession}
 				disabled={!creation.available || creation.starting}
 				startingKind={startingKind}
 				onStart={startWith}

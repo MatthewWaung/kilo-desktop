@@ -73,6 +73,27 @@ function headerActionsPlugin() {
 }
 
 describe("the window object", () => {
+	it("uses the selected workspace as the sidebar focus on first launch", async () => {
+		await renderWorkSessions({
+			workspaces: [workspace("w-default", "默认")],
+			activeWorkspaceId: "w-default",
+		});
+
+		await expect
+			.element(page.getByTestId("session-list-workspace-filter"))
+			.toHaveTextContent("默认");
+	});
+
+	it("honors the window's saved All workspaces focus", async () => {
+		const { window } = await renderWorkSessions({
+			workspaces: [workspace("w-default", "默认")],
+			activeWorkspaceId: "w-default",
+			localStorage: saved({ focus: null }),
+		});
+
+		expect(window().getState().focus).toBeNull();
+	});
+
 	it("opens a work session: the header names its workspace and title, and the canvas shows", async () => {
 		const { window } = await renderWorkSessions({
 			workSessions: [workSession("a", { title: "Fix login", workspaceId: "w-app" })],

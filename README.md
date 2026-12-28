@@ -46,6 +46,12 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
+`pnpm dev` reuses your development profile. To simulate a first launch, stop
+`pnpm dev` and run `pnpm dev:fresh` instead. Each invocation creates a new
+temporary directory for desktop preferences and Kilo CLI data, including chats.
+The launcher prints the directory; you can remove it after closing the app.
+Your normal development profile is not reset.
+
 Builds from source are unsigned and don't update themselves.
 
 To learn how the code is organized, start with [CONTEXT.md](CONTEXT.md) and

@@ -42,6 +42,7 @@ test.describe("Side menu workspace filter choices @packaged", () => {
 		sessionListPage,
 	}) => {
 		const { inside, loose } = await seedPair(sessionListPage, "Narrowing");
+		await sidemenuPage.focusAllWorkspacesInFilter();
 		await sessionListPage.verifyListed(inside);
 		await sessionListPage.verifyListed(loose);
 
@@ -74,10 +75,12 @@ test.describe("Side menu workspace filter choices @packaged", () => {
 
 test.describe("Side menu with an awkward title @packaged", () => {
 	test("lists and opens a session whose title is long and not latin", async ({
+		sidemenuPage,
 		sessionListPage,
 	}) => {
 		await sessionListPage.seedSessions([AWKWARD]);
 		await sessionListPage.reloadWindow();
+		await sidemenuPage.focusAllWorkspacesInFilter();
 
 		await sessionListPage.verifyListed(AWKWARD);
 		await sessionListPage.switchTo(AWKWARD);

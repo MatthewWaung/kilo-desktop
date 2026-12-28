@@ -7,7 +7,7 @@ import {
 	getLocatorByTestId,
 } from "@anaconda/playwright-utils";
 
-const BROWSER_KIND = "kilo.browser/browser";
+import { runFromCommandPalette } from "../shell/command-palette.js";
 
 /**
  * Page object for kilo.browser's Browser pane. A browser-only session starts
@@ -22,7 +22,7 @@ export class BrowserPage {
 			getLocatorByTestId("workbench-launcher"),
 			"New session should open the launcher",
 		);
-		await click(getLocatorByTestId(`launcher-pane-${BROWSER_KIND}`));
+		await runFromCommandPalette("kilo.browser/open-browser");
 		await this.waitForGuest();
 	}
 

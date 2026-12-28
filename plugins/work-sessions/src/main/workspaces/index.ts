@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { KernelError, type DomainObjectProvider, type PluginSdk } from "@kilo-desktop/kernel";
@@ -40,6 +41,8 @@ export interface WorkspacesOptions {
 	readonly originDatabase?: string;
 	/** Loads better-sqlite3 for that import. */
 	readonly loadSqlite?: SqliteLoader;
+	/** The app-managed folder offered to profiles with no workspace on first use. */
+	readonly defaultWorkspaceDirectory?: string;
 	/** How often folder availability is re-checked. */
 	readonly folderCheckIntervalMs?: number;
 	/** The default location for new folders before one has been used (instead of Documents, then home). */
@@ -95,9 +98,14 @@ export function readStoredWorkspaces(
  * folder count only, never names or paths. A workspace can start in new
  * folders (`createFolders`), made empty just before it is saved and removed
  * again if saving fails; the folder the last one went in is remembered in its
- * own kv namespace as the default location for the next.
+ * own kv namespace as the default location for the next. An empty profile
+ * gets a starter only after import succeeds; workspace, selection and the
+ * one-time marker are saved together so opting out survives a restart.
  */
-export function activateWorkspaces(sdk: PluginSdk, options: WorkspacesOptions = {}): void {
+export function activateWorkspaces(
+	sdk: PluginSdk,
+	options: WorkspacesOptions = {},
+): void | Promise<void> {
 	const createId = options.createId ?? randomUUID;
 	const now = options.now ?? Date.now;
 	const store = workspacesStore(sdk);
@@ -311,9 +319,39 @@ export function activateWorkspaces(sdk: PluginSdk, options: WorkspacesOptions = 
 		clearInterval(folderTimer);
 	});
 
+	const defaultDirectory = options.defaultWorkspaceDirectory;
+	function initializeDefaultWorkspace(directory: string): void {
+		try {
+			if (initial.workspaces.length > 0 || currentWorkspaces.length > 0) {
+				save({ defaultWorkspaceInitialized: true });
+				return;
+			}
+			mkdirSync(path.dirname(directory), { recursive: true });
+			withNewFolders([{ path: directory, isPrimary: true }], [directory], (input) => {
+				const timestamp = now();
+				const workspace: Workspace = {
+					id: createId(),
+					name: "默认",
+					color: DEFAULT_WORKSPACE_IDENTITY_COLOR,
+					folders: folderRecords(validateFolders(input)),
+					createdAt: timestamp,
+					updatedAt: timestamp,
+				};
+				save({
+					workspaces: [workspace],
+					activeId: workspace.id,
+					defaultWorkspaceInitialized: true,
+				});
+			});
+		} catch (reason) {
+			sdk.logger.warn("Couldn't initialize the default workspace.", reason);
+		}
+	}
+
+	const pendingDefault = defaultDirectory && !initialRaw.defaultWorkspaceInitialized;
 	const mode = originImportMode(initialRaw);
 	if (options.originDatabase && mode !== "done") {
-		void importOrigin(sdk, options.originDatabase, options.loadSqlite, (imported) => {
+		const importing = importOrigin(sdk, options.originDatabase, options.loadSqlite, (imported) => {
 			const current = currentWorkspaces;
 			const existing = new Set(current.map((workspace) => workspace.id));
 			const merging =
@@ -328,8 +366,13 @@ export function activateWorkspaces(sdk: PluginSdk, options: WorkspacesOptions = 
 				importedFromOrigin: true,
 				originImportVerified: true,
 			});
+			if (pendingDefault && !disposed) initializeDefaultWorkspace(defaultDirectory);
 			if (added.length > 0) void checkFolders();
 		});
+		// An empty profile needs its workspace before the first window is hydrated.
+		if (pendingDefault && initial.workspaces.length === 0) return importing;
+	} else if (pendingDefault) {
+		initializeDefaultWorkspace(defaultDirectory);
 	}
 }
 

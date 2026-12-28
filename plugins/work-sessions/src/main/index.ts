@@ -19,7 +19,10 @@ const originFile = (sdk: PluginSdk, name: string) =>
  * origin's kilo-ui database and saved layouts as one-time import sources.
  */
 export const workSessionsMainEntry = createWorkSessionsMainEntry({
-	workspaces: (sdk) => ({ originDatabase: originFile(sdk, "data.db") }),
+	workspaces: (sdk) => ({
+		originDatabase: originFile(sdk, "data.db"),
+		defaultWorkspaceDirectory: path.join(mainHost(sdk).storage.dir, "default-workspace"),
+	}),
 	fileWatcher: () => ({
 		subscribeFn: (dir, onEvents, options) => parcelWatcher.subscribe(dir, onEvents, options),
 		realpath: promisify(realpath.native),

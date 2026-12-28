@@ -9,7 +9,7 @@ test.describe("Welcome shortcuts @packaged", () => {
 	}) => {
 		await appShellPage.verifyShellIsLoaded();
 		await newChatPage.openNewSessionInWorkspace(workspace.path, workspace.name);
-		await newChatPage.launchTool("kilo.terminal/terminal");
+		await newChatPage.runToolCommand("kilo.terminal/open");
 		await newChatPage.verifySessionOpened();
 		const terminal = await terminalPage.currentTerminalId();
 		await terminalPage.run(terminal, "echo welcome-terminal-marker");
@@ -26,7 +26,7 @@ test.describe("Welcome shortcuts @packaged", () => {
 		test.slow();
 		await appShellPage.verifyShellIsLoaded();
 		await newChatPage.openNewSessionWithoutWorkspace();
-		await newChatPage.launchTool("kilo.browser/browser");
+		await newChatPage.runToolCommand("kilo.browser/open-browser");
 		await newChatPage.verifySessionOpened();
 		await browserPage.waitForGuest();
 		await browserPage.navigate(browserUrl);
@@ -41,7 +41,7 @@ test.describe("Welcome shortcuts @packaged", () => {
 		await appShellPage.verifyShellIsLoaded();
 		await newChatPage.openNewSessionWithoutWorkspace();
 		await newChatPage.verifyNoWorkspaceSelected();
-		await newChatPage.launchTool("kilo.files/files");
+		await newChatPage.runToolCommand("kilo.files/open");
 		await newChatPage.verifySessionOpened();
 		await filesPage.verifyNoWorkspace();
 	});
@@ -54,7 +54,7 @@ test.describe("Welcome shortcuts @packaged", () => {
 	}) => {
 		await appShellPage.verifyShellIsLoaded();
 		await newChatPage.openNewSessionInWorkspace(workspace.path, workspace.name);
-		await newChatPage.launchTool("kilo.files/files");
+		await newChatPage.runToolCommand("kilo.files/open");
 		await newChatPage.verifySessionOpened();
 		await filesPage.verifyFileIsExposed(workspace.fileName);
 	});
@@ -67,8 +67,7 @@ test.describe("Welcome shortcuts @packaged", () => {
 		test.setTimeout(360_000);
 		await appShellPage.verifyShellIsLoaded();
 		await newChatPage.openNewSessionWithoutWorkspace();
-		await notebookPage.verifyNotebookAvailable();
-		await newChatPage.launchTool("kilo.notebook/notebook");
+		await notebookPage.launchNotebook();
 		await newChatPage.verifySessionOpened();
 		await notebookPage.verifyNotebookFrame();
 	});

@@ -1,4 +1,4 @@
-import { test as sidemenuTest } from "./sidemenu.js";
+import { allWorkspacesTest as sidemenuTest } from "./sidemenu.js";
 
 /**
  * The order the session commands follow, in an app of its own: these seed,

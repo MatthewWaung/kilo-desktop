@@ -1,4 +1,4 @@
-import { test as sidemenuTest } from "./sidemenu.js";
+import { allWorkspacesTest as sidemenuTest } from "./sidemenu.js";
 
 /**
  * The side menu's view options, in an app of its own: this seeds sessions and

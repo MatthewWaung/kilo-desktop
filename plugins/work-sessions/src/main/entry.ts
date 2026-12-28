@@ -45,7 +45,7 @@ export function createWorkSessionsMainEntry(options: WorkSessionsMainOptions): P
 		async register(sdk) {
 			await activateStorage(sdk);
 			await activateKeybindings(sdk);
-			activateWorkspaces(sdk, options.workspaces?.(sdk));
+			await activateWorkspaces(sdk, options.workspaces?.(sdk));
 			fileWatcher = activateFileWatcher(sdk, options.fileWatcher(sdk));
 			await activateLayoutPresets(sdk, options.layoutPresets?.(sdk));
 			activateWorkSessions(sdk, options.workSessions?.(sdk));

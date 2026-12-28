@@ -16,15 +16,14 @@ test.describe("Notebook UI @packaged", () => {
 		await notebookPage.cleanup();
 	});
 
-	test("Verify the launcher card opens a notebook by pointer and keyboard", async ({
+	test("Verify the open command and shortcut start a session with a notebook", async ({
 		appShellPage,
 		notebookPage,
 	}) => {
 		await appShellPage.verifyShellIsLoaded();
 		await notebookPage.openLauncher();
-		await notebookPage.verifyLauncherCard();
-		const pointerPane = await notebookPage.launchNotebook();
-		await notebookPage.verifyTabChrome(pointerPane);
+		const commandPane = await notebookPage.launchNotebook();
+		await notebookPage.verifyTabChrome(commandPane);
 		await notebookPage.openLauncher();
 		const keyboardPane = await notebookPage.launchNotebookWithKeyboard();
 		await notebookPage.verifyTabChrome(keyboardPane);

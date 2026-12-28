@@ -1,4 +1,4 @@
-import { test as sidemenuTest } from "./sidemenu.js";
+import { allWorkspacesTest as sidemenuTest } from "./sidemenu.js";
 
 /**
  * The delete confirmation, in an app of its own: it seeds two sessions and
