@@ -27,6 +27,7 @@ import {
 	type WorkspaceChange,
 } from "../../contracts";
 import type { SqliteLoader } from "../origin-database";
+import { WORKSPACES_NAMESPACE } from "../storage/stores";
 import { bootWorkSessions, fakeShell } from "../test-boot";
 
 let root: string;
@@ -98,7 +99,7 @@ describe("first-run workspace", () => {
 			const state = workspaces.getState();
 			expect(state.workspaces).toMatchObject([
 				{
-					name: "默认",
+					name: "default",
 					folders: [{ path: defaultWorkspaceDirectory, isPrimary: true }],
 				},
 			]);
@@ -112,6 +113,54 @@ describe("first-run workspace", () => {
 			}
 		} finally {
 			await kernel.stop();
+		}
+	});
+
+	it("renames the legacy starter to default once, without changing custom workspaces", async () => {
+		const defaultWorkspaceDirectory = await folder("default-workspace");
+		const customDirectory = await folder("custom");
+		const legacyWorkspace = (id: string, directory: string): Workspace => ({
+			id,
+			name: "默认",
+			folders: [{ id: `${id}-folder`, path: directory, isPrimary: true, position: 0 }],
+			createdAt: 1_000,
+			updatedAt: 1_000,
+		});
+		const starter = legacyWorkspace("starter", defaultWorkspaceDirectory);
+		const custom = legacyWorkspace("custom", customDirectory);
+		const storage = createMemoryStorage("/data/kilo.work-sessions");
+		storage.kv<Record<string, unknown>>({ namespace: WORKSPACES_NAMESPACE, defaults: {} }).set({
+			workspaces: [starter, custom],
+			activeId: starter.id,
+			defaultWorkspaceInitialized: true,
+		});
+
+		for (let launch = 0; launch < 2; launch += 1) {
+			const upgraded = await boot({ storage, defaultWorkspaceDirectory });
+			try {
+				expect(upgraded.workspaces.getState()).toMatchObject({
+					workspaces: expect.arrayContaining([{ ...starter, name: "default" }, custom]),
+					activeId: starter.id,
+				});
+				if (launch === 1) {
+					await upgraded.workspaces.methods.update({
+						id: starter.id,
+						name: "默认",
+						folders: [{ path: defaultWorkspaceDirectory, isPrimary: true }],
+					});
+				}
+			} finally {
+				await upgraded.kernel.stop();
+			}
+		}
+
+		const reopened = await boot({ storage, defaultWorkspaceDirectory });
+		try {
+			expect(reopened.workspaces.getState().workspaces).toEqual(
+				expect.arrayContaining([starter, custom]),
+			);
+		} finally {
+			await reopened.kernel.stop();
 		}
 	});
 

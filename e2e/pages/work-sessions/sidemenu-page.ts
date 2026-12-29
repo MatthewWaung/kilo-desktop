@@ -26,6 +26,7 @@ import { sessionListData } from "../../testdata/work-sessions/session-list.js";
 
 const SESSION_LIST = sessionListData.locators;
 const SHELL_SIDEBAR = shellSidebarData.locators;
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * The side menu itself — the shell sidebar and the chrome around
@@ -198,41 +199,37 @@ export class SidemenuPage {
 	async focusWorkspaceInFilter(name: string): Promise<void> {
 		await click(this.workspaceFilter());
 		await click(getLocatorByRole("option", { name, exact: false }));
-		await expectElementToBeVisible(
-			this.workspaceFilter().getByText(name, { exact: true }),
+		await expectElementToHaveAttribute(
+			this.workspaceFilter(),
+			"aria-label",
+			new RegExp(`^(Filter by workspace: |按工作区筛选：)${escapeRegExp(name)}$`),
 			`The filter should be focused on ${name}`,
 		);
 	}
 
-	/** The filter's trigger reads "All workspaces" while it is focused on none. */
+	/** The filter falls back to showing every workspace's sessions. */
 	async verifyFilterShowsAllWorkspaces(): Promise<void> {
-		await expectElementToBeVisible(
-			this.workspaceFilter().getByText(/^(All workspaces|全部工作区)$/),
+		await expectElementToHaveAttribute(
+			this.workspaceFilter(),
+			"aria-label",
+			/^(Filter by workspace: All workspaces|按工作区筛选：全部工作区)$/,
 			"The filter should fall back to All workspaces",
 		);
 	}
 
-	/**
-	 * A long name stays inside the filter trigger: the label truncates rather
-	 * than pushing the trigger wider than the sidebar. Geometry has no wrapper
-	 * in the library, as `verifyRowListTallerThanViewport` notes.
-	 */
-	async verifyFilterTriggerFitsSidebar(): Promise<void> {
-		const trigger = await this.workspaceFilter().boundingBox();
+	/** A long workspace name stays inside the sidebar, even when focused. */
+	async verifyWorkspaceDirectoryLabelFitsSidebar(name: string): Promise<void> {
+		const label = getLocatorByTestId("session-list-workspace-directory").getByText(name, {
+			exact: true,
+		});
+		await expectElementToBeVisible(label, "The workspace name should appear in its directory");
+		const bounds = await label.boundingBox();
 		const sidebar = await this.sidemenu().boundingBox();
-		if (!trigger || !sidebar) {
-			throw new Error(
-				"Both the filter trigger and the side menu should be rendered to measure them.",
-			);
-		}
+		if (!bounds || !sidebar) throw new Error("The workspace label and sidebar must be rendered.");
 		expect(
-			trigger.x + trigger.width,
-			"The filter trigger should end inside the side menu",
+			bounds.x + bounds.width,
+			"The workspace name should end inside the sidebar",
 		).toBeLessThanOrEqual(sidebar.x + sidebar.width);
-	}
-
-	async verifyFilterLabelIsTruncated(name: string): Promise<void> {
-		const label = this.workspaceFilter().getByText(name, { exact: true });
 		const truncation = await label.evaluate((element) => ({
 			hasOverflow: element.scrollWidth > element.clientWidth,
 			textOverflow: getComputedStyle(element).textOverflow,

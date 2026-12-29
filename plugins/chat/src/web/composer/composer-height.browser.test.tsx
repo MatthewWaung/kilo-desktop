@@ -66,9 +66,10 @@ function focusHandle() {
 }
 
 describe("the composer's height", () => {
-	it("grows a chat's composer up to half the pane, then scrolls", async () => {
+	it("starts at 56px and grows a chat's composer up to half the pane, then scrolls", async () => {
 		await showChat();
 
+		expect(input().element().getBoundingClientRect().height).toBe(56);
 		await userEvent.fill(input(), longPrompt);
 
 		await expect.poll(() => inputBox().offsetHeight).toBeGreaterThan(128);

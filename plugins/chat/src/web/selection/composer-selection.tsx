@@ -19,7 +19,7 @@ import { KiloSessionSelectionSync } from "./KiloSessionSelectionSync";
 import {
 	attachGatewayModelDetails,
 	buildCatalogFromModels,
-	buildMoreCupCatalog,
+	buildDesktopCatalog,
 	modelRefToId,
 	toModelRef,
 	type CatalogAccount,
@@ -73,7 +73,7 @@ function useModelCatalog() {
 	const hasKiloModels = base?.models.some((model) => model.providerID === KILO_PROVIDER_ID);
 	const catalog =
 		desktop && models?.ready
-			? buildMoreCupCatalog(models)
+			? buildDesktopCatalog(models)
 			: attachGatewayModelDetails(base, [...details]);
 	useEffect(() => {
 		if (hasKiloModels) void handle?.methods.refreshGatewayCatalog(undefined).catch(() => undefined);

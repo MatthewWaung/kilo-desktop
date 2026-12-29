@@ -97,35 +97,34 @@ export class AppShellPage {
 	 * On a page with nothing in the top bar (the New Session page), the bar
 	 * collapses while the sidebar is docked and carries the traffic lights,
 	 * and takes its full height back to clear the toggle once the sidebar
-	 * collapses. Collapsed, it keeps the window-controls overlay's height
-	 * (`env(titlebar-area-height)`, about 47px on Windows), so it is checked
-	 * by its `data-collapsed` state rather than a height.
+	 * collapses. The docked bar still reserves space for any native overlay,
+	 * so its collapsed state does not imply a fixed height.
 	 */
 	async verifyEmptyTopBarShrinksWhileDocked(): Promise<void> {
 		const topBar = getLocatorByTestId("shell-top-bar");
+		const toggle = getLocatorByTestId("sidebar-nav-toggle");
 		await expect(
 			topBar,
 			"The empty top bar should collapse while the sidebar is docked",
 		).toHaveAttribute("data-collapsed");
-		await click(getLocatorByTestId("sidebar-nav-toggle"));
-		await expectElementToHaveAttribute(
-			getLocatorByTestId("sidebar-nav-toggle"),
-			"aria-pressed",
-			"false",
-			{
-				message: "The sidebar should collapse",
-			},
-		);
+		await click(toggle);
+		await expectElementToHaveAttribute(toggle, "aria-pressed", "false", {
+			message: "The sidebar should collapse",
+		});
 		await expect(
 			topBar,
 			"The top bar should open to clear the toggle while the sidebar is collapsed",
 		).not.toHaveAttribute("data-collapsed");
 		await expect
-			.poll(async () => (await topBar.boundingBox())?.height ?? 0, {
-				message: "The top bar should clear the toggle while the sidebar is collapsed",
-			})
-			.toBeGreaterThanOrEqual(40);
-		await click(getLocatorByTestId("sidebar-nav-toggle"));
+			.poll(
+				async () => {
+					const [bar, button] = await Promise.all([topBar.boundingBox(), toggle.boundingBox()]);
+					return bar !== null && button !== null && bar.y + bar.height >= button.y + button.height;
+				},
+				{ message: "The top bar should clear the toggle while the sidebar is collapsed" },
+			)
+			.toBe(true);
+		await click(toggle);
 	}
 
 	/** The account entry at the foot of the sidebar, once kilo.core has read the account. */

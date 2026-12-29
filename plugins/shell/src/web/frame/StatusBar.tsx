@@ -29,8 +29,8 @@ const TONE_CLASS = {
  * The status bar at the bottom of the window: its items at its start and end.
  * Absent while nothing is contributed, and hidden while every item renders
  * nothing (a contribution may only have something to say some of the time).
- * It mirrors the top bar (`titlebar-row`, flipped), so its items sit level
- * with the account entry and settings button in the sidebar footer.
+ * Its items stay level with the sidebar footer controls, even when a
+ * compact native titlebar reduces the space at the top of the window.
  */
 export function StatusBar() {
 	const items = useExtensions(StatusBarItem);
@@ -40,7 +40,7 @@ export function StatusBar() {
 		<div
 			role="status"
 			data-qa-id="shell-status-bar"
-			className="text-muted-foreground flex h-(--shell-titlebar-height) shrink-0 items-center justify-between gap-3 px-2 pb-[calc(3rem-var(--shell-titlebar-height))] text-xs [&:not(:has(>[data-slot=status-group]>*))]:hidden"
+			className="text-muted-foreground flex h-(--shell-status-bar-height) shrink-0 items-center justify-between gap-3 px-2 pb-[max(0px,calc(3rem-var(--shell-status-bar-height)))] text-xs [--shell-status-bar-height:max(2.5rem,var(--shell-titlebar-height))] [&:not(:has(>[data-slot=status-group]>*))]:hidden"
 		>
 			<StatusGroup align="start" items={at("start")} />
 			<StatusGroup align="end" items={at("end")} />

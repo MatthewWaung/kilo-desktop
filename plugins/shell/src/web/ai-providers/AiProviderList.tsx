@@ -1,7 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CircleAlertIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 
-import type { AiProvider, CustomAiProvider } from "@kilo-desktop/plugin-core/contracts";
+import {
+	MORECUP_PROVIDER,
+	type AiProvider,
+	type CustomAiProvider,
+} from "@kilo-desktop/plugin-core/contracts";
 import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Alert, AlertAction, AlertTitle } from "@kilo-desktop/ui/components/alert";
 import {
@@ -33,7 +37,8 @@ import {
 import { cn } from "@kilo-desktop/ui/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kilo-desktop/ui/components/tooltip";
 
-import { AddProviderDialog } from "./AddProviderDialog";
+import { AddAiProvider } from "./AddAiProvider";
+import { MoreCupProviderRow } from "./MoreCupProviderRow";
 import {
 	aiProviderSourceLabel,
 	groupAiProviders,
@@ -54,6 +59,7 @@ export interface AiProviderListProps {
 	 * list loads, so they never change shape or remount when it lands.
 	 */
 	readonly featured?: ReactNode;
+	readonly showMoreCup?: boolean;
 }
 
 type DialogState = null | { type: "add" } | { type: "remove"; provider: AiProvider };
@@ -87,7 +93,11 @@ const PROVIDER_PANEL_CLASS = SUMMARY_CARD_SURFACE;
  * over `kilo.core/models`, without exposing the underlying Kilo config as
  * product UI. AI providers with a panel (Kilo Gateway) are left out of the list.
  */
-export function AiProviderList({ hiddenAiProviderIds, featured }: AiProviderListProps) {
+export function AiProviderList({
+	hiddenAiProviderIds,
+	featured,
+	showMoreCup = false,
+}: AiProviderListProps) {
 	const providers = useAiProviders();
 	const [dialog, setDialog] = useState<DialogState>(null);
 	const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -107,12 +117,11 @@ export function AiProviderList({ hiddenAiProviderIds, featured }: AiProviderList
 
 	const addOpen = dialog?.type === "add";
 	const removeProvider = dialog?.type === "remove" ? dialog.provider : null;
-	const { listed, popular, other } = groupAiProviders(
-		providers.aiProviders,
-		new Set(hiddenAiProviderIds),
-	);
+	const { listed } = groupAiProviders(providers.aiProviders, new Set(hiddenAiProviderIds));
 	const blockedIds = Object.keys(providers.aiProviders);
 	const loading = providers.loading;
+	const offerMoreCup =
+		showMoreCup && !listed.some(({ id }) => id === MORECUP_PROVIDER.aiProviderId);
 
 	const editorError = (aiProviderId: string): string | null => {
 		if (submitted?.aiProviderId !== aiProviderId) return null;
@@ -190,13 +199,14 @@ export function AiProviderList({ hiddenAiProviderIds, featured }: AiProviderList
 				</SettingsTarget>
 			}
 		>
-			{featured || loading || listed.length > 0 ? (
+			{featured || offerMoreCup || loading || listed.length > 0 ? (
 				<section
 					className={PROVIDER_PANEL_CLASS}
 					aria-label={uiText("Providers", "服务商")}
 					aria-busy={loading || undefined}
 					data-qa-id="kilo-providers-inventory"
 				>
+					{offerMoreCup ? <MoreCupProviderRow /> : null}
 					{featured}
 					{loading ? (
 						<ConnectedProviderSkeleton />
@@ -262,36 +272,13 @@ export function AiProviderList({ hiddenAiProviderIds, featured }: AiProviderList
 				</Alert>
 			) : null}
 
-			<AddProviderDialog
-				key={`add:${addOpen ? "open" : "closed"}`}
-				open={addOpen}
-				recommended={popular}
-				other={other}
-				blockedIds={blockedIds}
-				pending={providers.pending}
-				connectError={providers.connectError}
-				saveError={providers.saveError}
-				onOpenChange={(open) => {
-					if (!open) setDialog(null);
-				}}
-				onResetConnect={providers.resetConnect}
-				onResetSave={providers.resetSave}
-				onConnect={async (provider, apiKey, metadata) => {
-					if (await settle(() => providers.connect(provider.id, apiKey, metadata))) setDialog(null);
-				}}
-				onAuthorizeOAuth={(provider, method, inputs) =>
-					providers.authorizeOAuth(provider.id, method, inputs)
-				}
-				onCompleteOAuth={(provider, method, code) =>
-					providers.completeOAuth(provider.id, method, code)
-				}
-				onCancelOAuth={(provider) => providers.cancelOAuth(provider.id)}
-				onOpenExternal={providers.openExternal}
-				onCopyText={providers.copyText}
-				onSaveCustom={async (input) => {
-					if (await settle(() => providers.saveCustom(input))) setDialog(null);
-				}}
-			/>
+			{addOpen ? (
+				<AddAiProvider
+					providers={providers}
+					hiddenAiProviderIds={hiddenAiProviderIds}
+					close={() => setDialog(null)}
+				/>
+			) : null}
 
 			<AlertDialog
 				open={removeProvider !== null}

@@ -36,11 +36,24 @@ describe("the New Session page's composer", () => {
 		await host.host.renderer.kernelSdk.domainObjects
 			.get(WorkSessionsWindow)!
 			.methods.closeWorkSession(undefined);
-		await page.getByRole("button", { name: "连接 MoreCup AI" }).click();
+		const composer = page.getByTestId("kilo-session-starter");
+		const prompt = composer.getByText(
+			/Connect an AI provider to start chatting|连接 AI 服务商后即可开始聊天/,
+		);
+		await expect.element(prompt).toBeVisible();
+		expect(getComputedStyle(prompt.element()).minHeight).toBe("56px");
+		expect(prompt.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(56);
+
+		await page.viewport(1267, 850);
+		await expect.poll(() => prompt.element().getBoundingClientRect().height).toBe(56);
+		await composer.getByTestId("morecup-connect").click();
 		await expect.element(page.getByRole("dialog", { name: "连接 MoreCup AI" })).toBeVisible();
+		await userEvent.keyboard("{Escape}");
+		await composer.getByTestId("composer-add-ai-provider").click();
+		await expect.element(page.getByTestId("kilo-providers-custom-dialog")).toBeVisible();
 	});
 
-	it("starts a new chat with GPT and offers just the three MoreCup models", async () => {
+	it("defaults to GPT while also offering a connected custom provider", async () => {
 		const provider = { ...TEST_MODELS.aiProviders.acme!, id: "morecup", name: "MoreCup AI" };
 		const models = { ...TEST_MODELS.models };
 		for (const modelId of ["gpt-6.2-sol", "gemini-4-neon", "deepseek-v4.1-flash", "extra"]) {
@@ -66,7 +79,7 @@ describe("the New Session page's composer", () => {
 		await expect
 			.element(page.getByTestId("kilo-model-option-morecup/extra"))
 			.not.toBeInTheDocument();
-		await expect.element(page.getByTestId("kilo-model-selector-rail-acme")).not.toBeInTheDocument();
+		await expect.element(page.getByTestId("kilo-model-selector-rail-acme")).toBeVisible();
 		await userEvent.keyboard("{Escape}");
 		await send("Hello");
 		await vi.waitFor(() => {
@@ -74,6 +87,18 @@ describe("the New Session page's composer", () => {
 			expect(prompt?.body).toMatchObject({
 				model: { providerID: "morecup", modelID: "gpt-6.2-sol" },
 			});
+		});
+	});
+
+	it("starts a chat using a custom provider without MoreCup", async () => {
+		const host = await renderChat({ desktop: true, starter: {} });
+		await expect.element(composerInput()).toBeVisible();
+		expect(composerInput().element().getBoundingClientRect().height).toBe(56);
+		await expect.element(page.getByTestId("morecup-connect")).not.toBeInTheDocument();
+		await send("Hello from my provider");
+		await vi.waitFor(() => {
+			const [prompt] = host.server.requestsTo("POST", "/session/ses_new_1/prompt_async");
+			expect(prompt?.body).toMatchObject({ model: { providerID: "acme", modelID: "fast-1" } });
 		});
 	});
 

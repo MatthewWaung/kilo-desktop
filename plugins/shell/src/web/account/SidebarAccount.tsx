@@ -1,7 +1,6 @@
 import { CircleAlertIcon, LogInIcon, LogOutIcon, SettingsIcon, UserIcon } from "lucide-react";
 
 import { useContextKey, useDomainObject } from "@kilo-desktop/kernel/web";
-import { KILO_TERMS_URL } from "@kilo-desktop/plugin-core/contracts";
 import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Spinner } from "@kilo-desktop/ui/components/spinner";
 import { Avatar, AvatarFallback } from "@kilo-desktop/ui/components/avatar";
@@ -22,7 +21,7 @@ import {
 } from "@kilo-desktop/ui/components/sidebar";
 import { Skeleton } from "@kilo-desktop/ui/components/skeleton";
 
-import { Navigation } from "../../contracts";
+import { MORECUP_SETUP_DIALOG, Navigation } from "../../contracts";
 import {
 	ACCOUNT_SETTINGS_SECTION,
 	activeOrganizationName,
@@ -81,29 +80,19 @@ export function SidebarAccount() {
 
 	if (desktop && terms.pending) {
 		return (
-			<div className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs">
-				<p className="text-muted-foreground">
-					{uiText("To use Kilo, review the ", "使用 Kilo 前，请阅读")}
-					<a href={KILO_TERMS_URL} target="_blank" rel="noreferrer" className="underline">
-						{uiText("terms of service", "服务条款")}
-					</a>
-					{uiText(".", "。")}
-				</p>
-				{terms.error && (
-					<p role="alert" className="text-destructive">
-						{uiText(terms.error, "无法保存条款确认记录，请重试。")}
-					</p>
-				)}
-				<Button
-					type="button"
-					variant="outline"
-					disabled={terms.busy}
-					onClick={() => void terms.accept()}
-					data-qa-id="sidebar-kilo-accept-terms"
-				>
-					{uiText("Accept terms", "接受条款")}
-				</Button>
-			</div>
+			<Button
+				type="button"
+				variant="outline"
+				className="mr-3 min-w-0 flex-1"
+				onClick={() =>
+					void navigation?.methods
+						.openDialog({ dialog: MORECUP_SETUP_DIALOG })
+						.catch(() => undefined)
+				}
+				data-qa-id="sidebar-morecup-connect"
+			>
+				{uiText("Connect MoreCup AI", "连接 MoreCup AI")}
+			</Button>
 		);
 	}
 	if (auth.connectionUnavailable) return null;

@@ -1,5 +1,5 @@
 import type { Contribution } from "@kilo-desktop/kernel";
-import { RenderContribution, useExtensions } from "@kilo-desktop/kernel/web";
+import { RenderContribution, useContextKey, useExtensions } from "@kilo-desktop/kernel/web";
 
 import { AiProviderPanel } from "../../contracts";
 // The provider list is the ai-providers area's; this page only frames it.
@@ -15,11 +15,13 @@ function hiddenAiProviderIds(panels: readonly Contribution<typeof AiProviderPane
  * the provider list, which leaves those AI providers out.
  */
 export function AiProvidersSettings() {
+	const desktop = useContextKey("kernel/desktop") === true;
 	const panels = useExtensions(AiProviderPanel);
+	const shown = desktop ? panels.filter(({ key }) => key !== "kilo.shell/kilo-gateway") : panels;
 	const featured =
-		panels.length > 0 ? (
+		shown.length > 0 ? (
 			<div className="divide-border-subtle divide-y" data-qa-id="ai-provider-panels">
-				{panels.map((panel) => (
+				{shown.map((panel) => (
 					<div key={panel.key} data-qa-id={`ai-provider-panel-${panel.key}`}>
 						<RenderContribution contribution={panel} />
 					</div>
@@ -29,7 +31,11 @@ export function AiProvidersSettings() {
 
 	return (
 		<div className="min-w-0" data-qa-id="ai-providers-settings">
-			<AiProviderList hiddenAiProviderIds={hiddenAiProviderIds(panels)} featured={featured} />
+			<AiProviderList
+				hiddenAiProviderIds={hiddenAiProviderIds(panels)}
+				featured={featured}
+				showMoreCup={desktop}
+			/>
 		</div>
 	);
 }

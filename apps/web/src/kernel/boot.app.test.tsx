@@ -43,6 +43,24 @@ describe("kernel boot (browser mode)", () => {
 			(sub) => sub.subscriber.kind === "plugin" && sub.subscriber.pluginId !== "kernel",
 		);
 		expect(pluginLevel).toEqual([]);
+
+		const root = document.documentElement;
+		const scheme = root.getAttribute("data-theme");
+		const muted = () =>
+			["app-sidebar", "shell-top-bar", "shell-main"].map((id) =>
+				getComputedStyle(page.getByTestId(id).element())
+					.getPropertyValue("--muted-foreground")
+					.trim(),
+			);
+		try {
+			root.removeAttribute("data-theme");
+			expect(muted()).toEqual(["#686868", "#686868", "#737373"]);
+			root.dataset.theme = "dark";
+			expect(muted()).toEqual(["#a3a3a3", "#a3a3a3", "#a3a3a3"]);
+		} finally {
+			if (scheme === null) root.removeAttribute("data-theme");
+			else root.setAttribute("data-theme", scheme);
+		}
 	});
 
 	it("dispatches captured keys to commands", async () => {

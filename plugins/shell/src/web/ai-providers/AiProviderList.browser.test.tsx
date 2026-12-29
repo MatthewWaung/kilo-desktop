@@ -346,8 +346,8 @@ async function openCustomDialog(screen: typeof page) {
 describe("MoreCup AI setup", () => {
 	afterEach(cleanup);
 
-	it("opens the invitation and saves the three presets only after explicit consent", async () => {
-		const core = fakeCore({ ready: false });
+	async function renderFirstRun() {
+		const core = fakeCore({ ready: false, aiProviders: {} });
 		const accept = vi.fn();
 		const { renderer } = await renderShell([], {
 			desktop: true,
@@ -369,9 +369,48 @@ describe("MoreCup AI setup", () => {
 				);
 			},
 		});
-		await renderer.kernelSdk.domainObjects.get(Navigation)!.methods.openDialog({
-			dialog: "kilo.shell/morecup",
-		});
+		return { core, accept, navigation: renderer.kernelSdk.domainObjects.get(Navigation)! };
+	}
+
+	it("opens provider settings before consent and records consent when saving a valid custom provider", async () => {
+		const { core, accept, navigation } = await renderFirstRun();
+		await navigation.methods.openSettings({ section: "kilo.shell/ai-providers" });
+		const moreCup = page.getByTestId("kilo-providers-row-morecup");
+		await expect.element(moreCup.getByText("MoreCup AI", { exact: true })).toBeVisible();
+		await expect.element(page.getByTestId("kilo-providers-row-kilo")).not.toBeInTheDocument();
+		await moreCup.getByRole("button", { name: "Connect MoreCup AI" }).click();
+		const moreCupDialog = page.getByRole("dialog", { name: "连接 MoreCup AI" });
+		await expect.element(moreCupDialog).toBeVisible();
+		await moreCupDialog.getByRole("button", { name: "取消" }).click();
+		await expect.element(moreCupDialog).not.toBeInTheDocument();
+		expect(accept).not.toHaveBeenCalled();
+		await page.getByTestId("kilo-providers-add-provider").click();
+		let dialog = page.getByTestId("kilo-providers-custom-dialog");
+		await expect.element(dialog).toBeVisible();
+		await dialog.getByRole("button", { name: "Cancel" }).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		expect(accept).not.toHaveBeenCalled();
+		expect(core.methods.refresh).not.toHaveBeenCalled();
+
+		await page.getByTestId("kilo-providers-add-provider").click();
+		dialog = page.getByTestId("kilo-providers-custom-dialog");
+		await expect.element(dialog.getByRole("link", { name: "Kilo Terms of Service" })).toBeVisible();
+		await dialog.getByTestId("kilo-providers-custom-save").click();
+		await expect.element(dialog.getByText("Enter a provider name")).toBeVisible();
+		expect(accept).not.toHaveBeenCalled();
+
+		await dialog.getByTestId("kilo-providers-custom-name").fill("Example AI");
+		await dialog.getByTestId("kilo-providers-custom-url").fill("https://example.com/v1");
+		await dialog.getByTestId("kilo-providers-model-id-input").fill("example-model");
+		await dialog.getByTestId("kilo-providers-custom-save").click();
+		await expect.element(page.getByTestId("kilo-providers-row-example-ai")).toBeVisible();
+		expect(accept).toHaveBeenCalledExactlyOnceWith(KILO_TERMS_VERSION);
+		expect(accept).toHaveBeenCalledBefore(core.methods.saveCustomAiProvider);
+	});
+
+	it("opens the invitation and saves the three presets only after explicit consent", async () => {
+		const { core, accept, navigation } = await renderFirstRun();
+		await navigation.methods.openDialog({ dialog: "kilo.shell/morecup" });
 		const dialog = page.getByRole("dialog", { name: "连接 MoreCup AI" });
 		await expect.element(dialog).toBeVisible();
 		await expect
@@ -381,7 +420,8 @@ describe("MoreCup AI setup", () => {
 		expect(accept).not.toHaveBeenCalled();
 		expect(core.methods.saveCustomAiProvider).not.toHaveBeenCalled();
 		core.failNext("saveCustomAiProvider", new Error("Network unavailable"));
-		await dialog.getByRole("button", { name: "同意条款并连接" }).click();
+		await expect.element(dialog.getByRole("link", { name: "Kilo Terms of Service" })).toBeVisible();
+		await dialog.getByRole("button", { name: "连接" }).click();
 		await expect.element(dialog.getByRole("alert")).toBeVisible();
 		await dialog.getByRole("button", { name: "连接" }).click();
 		await expect.element(dialog).not.toBeInTheDocument();

@@ -60,7 +60,7 @@ describe("app theme presets", () => {
 		]);
 		expect(APP_THEMES[0]!.name).toBe("Kilo");
 		const kiloCss = themeCss({ themeId: "kilo", accentId: "theme" });
-		expect(kiloCss).not.toContain("--shell-glass-opacity");
+		expect(kiloCss).not.toContain("--shell-glass-opacity:");
 		const dark = getThemeVariant("dracula", "dark")!;
 		expect(dark.tokens?.background).toBe("#282a36");
 		expect(dark.tokens?.sidebar).toBe(dark.tokens?.background);
@@ -68,6 +68,32 @@ describe("app theme presets", () => {
 		expect(dark.tokens?.["state-tint"]).toBe("#bd93f9");
 		expect(getThemeVariant("kilo", "dark")?.tokens).not.toHaveProperty("state-tint");
 		expect(Object.keys(dark.terminal ?? {})).toHaveLength(22);
+	});
+
+	it("gives Kilo chrome a readable gradient in both schemes without changing other presets", () => {
+		const css = themeCss(DEFAULT_APP_THEME_PREFERENCES);
+		for (const [scheme, yellow, green, blue] of [
+			["light", "#f3f1d3", "#efffec", "#eefcff"],
+			["dark", "#2e3022", "#23362c", "#233342"],
+		] as const) {
+			const tokens = getThemeVariant("kilo", scheme).tokens;
+			const gradient = tokens["shell-glass-image"];
+			expect(gradient).toMatch(/^linear-gradient\(to top /);
+			expect(css).toContain(`--shell-glass-image:${gradient};`);
+			const stops = gradient!.match(/#[0-9a-f]{6}/g) ?? [];
+			expect(stops).toEqual([yellow, green, blue]);
+			expect(luminance(yellow)).toBeLessThan(luminance(tokens.sidebar));
+			const chromeMuted = tokens["shell-muted-foreground"]!;
+			expect(css).toContain(`--shell-muted-foreground:${chromeMuted};`);
+			for (const stop of stops) {
+				expect(contrast(chromeMuted, stop)).toBeGreaterThanOrEqual(4.5);
+			}
+		}
+		for (const { id } of APP_THEMES.filter(({ id }) => id !== "kilo")) {
+			const css = themeCss({ themeId: id, accentId: "theme" });
+			expect(css).not.toContain("--shell-glass-image:");
+			expect(css).not.toContain("--shell-muted-foreground:");
+		}
 	});
 
 	it("defaults to Kilo while preserving explicit Anaconda and other theme selections", () => {

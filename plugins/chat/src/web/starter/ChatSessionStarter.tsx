@@ -3,13 +3,12 @@ import { useEffect, useRef, type FC } from "react";
 
 import type { DomainObjectState } from "@kilo-desktop/kernel";
 import { useContextKey, useDomainObject, useDomainObjectState } from "@kilo-desktop/kernel/web";
+import { Chats, Models } from "@kilo-desktop/plugin-core/contracts";
 import {
-	Chats,
-	Models,
-	connectedMoreCupModels,
-	type ModelsState,
-} from "@kilo-desktop/plugin-core/contracts";
-import { MORECUP_SETUP_DIALOG, Navigation } from "@kilo-desktop/plugin-shell/contracts";
+	ADD_AI_PROVIDER_DIALOG,
+	MORECUP_SETUP_DIALOG,
+	Navigation,
+} from "@kilo-desktop/plugin-shell/contracts";
 import { Button } from "@kilo-desktop/ui/components/button";
 import {
 	Panes,
@@ -20,6 +19,7 @@ import {
 } from "@kilo-desktop/plugin-work-sessions/contracts";
 import { useLatestRef } from "@kilo-desktop/ui/hooks/use-latest-ref";
 import { cn } from "@kilo-desktop/ui/lib/utils";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 
 import { AGENT_PANE_KIND, chatPaneObject, type ComposerContext } from "../../contracts";
 import { ChatThread, type AgentPaneServices } from "../AgentPane";
@@ -28,6 +28,7 @@ import { ComposerActionSlotView } from "../composer/composer-actions";
 import { focusComposerIn } from "../composer-focus";
 import type { CreatedChat } from "../runtime/chat-backend";
 import { ChatConnectionProvider } from "../runtime/chat-connection";
+import { needsDesktopAiProvider } from "../selection/model-catalog";
 import { chatSystemPrompt, sessionFolders } from "../../shared/system-prompt";
 
 import "../thread/composer.css";
@@ -71,7 +72,6 @@ function StarterComposer() {
 }
 
 const selectWorkspaces = (state: DomainObjectState<typeof Workspaces>) => state.workspaces;
-const needsConnection = (state: ModelsState) => connectedMoreCupModels(state).length === 0;
 
 function workspaceFolders(
 	workspaces: DomainObjectState<typeof Workspaces>["workspaces"] | undefined,
@@ -114,7 +114,7 @@ function ChatSessionStarter({
 	const workspaces = useDomainObjectState(Workspaces, selectWorkspaces);
 	const desktop = useContextKey("kernel/desktop");
 	const navigation = useDomainObject(Navigation);
-	const connect = useDomainObjectState(Models, needsConnection);
+	const connect = useDomainObjectState(Models, needsDesktopAiProvider);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const latestStart = useLatestRef(start);
 	const started = useRef<StartedWorkSession | null>(null);
@@ -179,21 +179,39 @@ function ChatSessionStarter({
 		workspaceFolders: folders,
 	};
 
-	if (desktop && navigation && connect) {
+	if (desktop && navigation && connect !== false) {
+		const open = (dialog: string) =>
+			void navigation.methods.openDialog({ dialog }).catch(() => undefined);
 		return (
-			<div className="bg-card border-border flex flex-col items-center gap-3 rounded-xl border p-6 text-center">
-				<p className="text-muted-foreground text-sm">连接后即可使用 GPT、Gemini 和 DeepSeek。</p>
-				<Button
-					type="button"
-					data-qa-id="morecup-connect"
-					onClick={() =>
-						void navigation.methods
-							.openDialog({ dialog: MORECUP_SETUP_DIALOG })
-							.catch(() => undefined)
-					}
-				>
-					连接 MoreCup AI
-				</Button>
+			<div
+				data-qa-id="kilo-session-starter"
+				className={cn(
+					"bg-(--composer-draft,var(--color-card)) border-border-subtle flex w-full flex-col gap-3 rounded-2xl border p-3",
+					CHAT_TYPOGRAPHY_CLASS,
+				)}
+			>
+				<p className="chat-composer-provider-prompt text-muted-foreground text-sm">
+					{uiText("Connect an AI provider to start chatting.", "连接 AI 服务商后即可开始聊天。")}
+				</p>
+				<div className="flex flex-wrap gap-2">
+					<Button
+						type="button"
+						size="sm"
+						data-qa-id="morecup-connect"
+						onClick={() => open(MORECUP_SETUP_DIALOG)}
+					>
+						{uiText("Connect MoreCup AI", "连接 MoreCup AI")}
+					</Button>
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						data-qa-id="composer-add-ai-provider"
+						onClick={() => open(ADD_AI_PROVIDER_DIALOG)}
+					>
+						{uiText("Add your own AI provider", "添加自己的 AI 服务商")}
+					</Button>
+				</div>
 			</div>
 		);
 	}

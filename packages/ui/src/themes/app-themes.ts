@@ -1,6 +1,10 @@
 import type { TerminalPalette, ThemeAppearance } from "./appearance-types.js";
 
-import { ACCENT_ROLE_DEFAULTS, type ResolvedColorScheme } from "./theme-tokens.js";
+import {
+	ACCENT_ROLE_DEFAULTS,
+	type ResolvedColorScheme,
+	shellGlassOpacity,
+} from "./theme-tokens.js";
 
 export { ACCENT_ROLE_DEFAULTS, APP_THEME_STORAGE_KEY } from "./theme-tokens.js";
 const ansiRoles = [
@@ -75,6 +79,9 @@ type RolePalette = {
 	 * would put the chrome two steps down and read as too dark.
 	 */
 	sidebar?: string;
+	/** Optional shared chrome paint; `sidebar` stays solid for floating sidebars. */
+	shellGradient?: readonly [string, string, ...string[]];
+	shellMuted?: string;
 	hover: string;
 	/**
 	 * Hue of the shared state overlays (hover, selected). Defaults to the
@@ -178,6 +185,15 @@ function statusColors(p: RolePalette, mode: ResolvedColorScheme) {
 	};
 }
 
+function shellGradient(
+	stops: NonNullable<RolePalette["shellGradient"]>,
+	mode: ResolvedColorScheme,
+) {
+	const opacity = `var(--shell-glass-opacity, ${shellGlassOpacity[mode]}%)`;
+	const tints = stops.map((color) => `color-mix(in srgb, ${color} ${opacity}, transparent)`);
+	return `linear-gradient(to top in srgb, ${tints.join(", ")})`;
+}
+
 function variant(p: RolePalette, shiki: ShikiTheme, mode: ResolvedColorScheme) {
 	// ANSI hues stay canonical. Status roles split in two: the base colour is
 	// vivid for dots and icons, `-foreground` stays readable on tinted chips.
@@ -214,6 +230,12 @@ function variant(p: RolePalette, shiki: ShikiTheme, mode: ResolvedColorScheme) {
 			"chart-4": terminal.magenta,
 			"chart-5": terminal.cyan,
 			sidebar: p.sidebar ?? p.background,
+			...(p.shellGradient
+				? {
+						"shell-glass-image": shellGradient(p.shellGradient, mode),
+						"shell-muted-foreground": p.shellMuted ?? p.muted,
+					}
+				: {}),
 			"sidebar-foreground": p.foreground,
 			"sidebar-primary": p.primary,
 			"sidebar-primary-foreground": p.primaryForeground,
@@ -452,8 +474,10 @@ export const APP_THEMES = [
 					background: "#ffffff",
 					foreground: "#0a0a0a",
 					surface: "#ffffff",
-					sidebar: "#f4f4f4",
-					// Overlay so it reads on the grey chrome and white panes alike.
+					sidebar: "#fefcdd",
+					shellGradient: ["#f3f1d3", "#efffec", "#eefcff"],
+					shellMuted: "#686868",
+					// Overlay so it reads on the tinted chrome and white panes alike.
 					hover: "color-mix(in oklch, var(--foreground) 5%, transparent)",
 					mutedFill: "#f5f5f5",
 					muted: "#737373",
@@ -501,10 +525,9 @@ export const APP_THEMES = [
 					surface: "#181818",
 					draftComposer: "#1f1f1f",
 					popover: "#2b2b2b",
-					sidebar: "#0e0e0e",
-					// Overlay, not a solid step: #333333 lifts the sidebar too hard,
-					// and any solid dark enough for the sidebar reads as a hole on the
-					// #2b2b2b popover. 5% matches main's stock foreground/5 hover.
+					sidebar: "#313322",
+					shellGradient: ["#2e3022", "#23362c", "#233342"],
+					// Use the same translucent hover on the tinted chrome and the raised popover.
 					hover: "color-mix(in oklch, var(--foreground) 5%, transparent)",
 					mutedFill: "#333333",
 					muted: "#a3a3a3",

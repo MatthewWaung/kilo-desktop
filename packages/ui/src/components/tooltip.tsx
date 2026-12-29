@@ -45,12 +45,20 @@ function TooltipContent({
 	alignOffset = 0,
 	positionMethod = "absolute",
 	anchor,
+	// local: allow callers to keep the preferred side instead of flipping.
+	collisionAvoidance,
 	children,
 	...props
 }: TooltipPrimitive.Popup.Props &
 	Pick<
 		TooltipPrimitive.Positioner.Props,
-		"align" | "alignOffset" | "side" | "sideOffset" | "positionMethod" | "anchor"
+		| "align"
+		| "alignOffset"
+		| "side"
+		| "sideOffset"
+		| "positionMethod"
+		| "anchor"
+		| "collisionAvoidance"
 	> & {
 		arrowClassName?: string;
 	}) {
@@ -61,6 +69,7 @@ function TooltipContent({
 				align={align}
 				positionMethod={positionMethod}
 				alignOffset={alignOffset}
+				collisionAvoidance={collisionAvoidance}
 				side={side}
 				sideOffset={sideOffset}
 				className="isolate z-50"

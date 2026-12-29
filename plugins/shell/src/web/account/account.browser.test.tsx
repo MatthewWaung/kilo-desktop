@@ -211,16 +211,14 @@ describe("sidebar account", () => {
 		return app;
 	}
 
-	it("leaves terms acceptance to the user and allows sign-in afterwards", async () => {
-		const { accept, methods } = await renderSidebar({ termsAccepted: false });
-		const button = page.getByRole("button", { name: "Accept terms" });
-		await expect.element(button).toBeVisible();
+	it("opens MoreCup setup without recording terms or signing in to Kilo", async () => {
+		const { accept, methods, openDialog } = await renderSidebar({ termsAccepted: false });
+		await expect.element(page.getByText("To use Kilo, review the")).not.toBeInTheDocument();
+		await page.getByRole("button", { name: "Connect MoreCup AI" }).click();
+		await vi.waitFor(() =>
+			expect(openDialog).toHaveBeenCalledWith({ dialog: "kilo.shell/morecup" }),
+		);
 		expect(accept).not.toHaveBeenCalled();
-		expect(methods.signIn).not.toHaveBeenCalled();
-
-		await button.click();
-		await vi.waitFor(() => expect(accept).toHaveBeenCalledWith(KILO_TERMS_VERSION));
-		await expect.element(page.getByTestId("sidebar-kilo-login")).toBeVisible();
 		expect(methods.signIn).not.toHaveBeenCalled();
 	});
 

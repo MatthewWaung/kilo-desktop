@@ -57,14 +57,11 @@ test.describe("UTS managed sign-out and account surfaces", () => {
 		await utsAuth.restartKiloServer();
 		await utsAuthPage.verifySignedOutBehindFence();
 
-		// The Kilo Gateway card enforces the same fence on its own surface.
-		await utsAuthPage.openAiProvidersSection();
-		await utsAuthPage.verifyProviderSignOutFence();
+		// Retry the fenced sign-out from the Account settings row.
+		await utsAuthPage.verifySignOutFence();
 		utsAuth.setReply("signOut", { body: true });
 		utsAuth.setAuthStatus(managedStatus.signedOut);
-		await utsAuthPage.clickGatewaySignOutRetry();
-		await utsAuthPage.verifyGatewaySignedOut();
-		await utsAuthPage.openAccountSection();
+		await utsAuthPage.clickSignOutRetry();
 		await utsAuthPage.verifySignedOutSummary();
 		await utsAuthPage.verifySignOutFenceCleared();
 	});
@@ -121,13 +118,9 @@ test.describe("UTS managed sign-out and account surfaces", () => {
 			"An inactive grant can only be cleared by signing out",
 		);
 
-		await utsAuthPage.openAiProvidersSection();
-		await utsAuthPage.verifyGatewayExpired();
+		await utsAuthPage.verifyExpiredSignedOut();
 		utsAuth.setAuthStatus(managedStatus.signedOut);
-		await utsAuthPage.clickGatewayLogout();
-		await utsAuthPage.verifyGatewaySignedOut();
-
-		await utsAuthPage.openAccountSection();
+		await utsAuthPage.clickSignOut();
 		await utsAuthPage.verifySignedOutSummary();
 		await signInThroughAccount(utsAuth, utsAuthPage);
 	});
@@ -147,7 +140,7 @@ test.describe("UTS managed sign-out and account surfaces", () => {
 		await utsAuthPage.verifySignedOutSummary();
 	});
 
-	test("drives the same account actions from the sidebar and AI Providers", async ({
+	test("drives the same account actions from the sidebar", async ({
 		appShellPage,
 		utsAuth,
 		utsAuthPage,
@@ -194,34 +187,6 @@ test.describe("UTS managed sign-out and account surfaces", () => {
 		utsAuth.setAuthStatus(managedStatus.signedOut);
 		await utsAuthPage.clickSidebarMenuSignOut();
 		await utsAuthPage.verifySidebarSignInLabel("Sign in");
-
-		// AI Providers signed out: the card starts the same device sign-in inline.
-		await appShellPage.openSettingsIfClosed();
-		await utsAuthPage.openAiProvidersSection();
-		await utsAuthPage.verifyGatewaySignedOut();
-		utsAuth.setAuthStatus(managedStatus.signedIn);
-		utsAuth.setProfile(personalProfile);
-		await utsAuthPage.clickGatewayLogin();
-		await utsAuthPage.verifyGatewaySignedIn(UTS_EMAIL);
-		utsAuth.setAuthStatus(managedStatus.signedOut);
-		await utsAuthPage.clickGatewayLogout();
-		await utsAuthPage.verifyGatewaySignedOut();
-
-		// AI Providers with a pre-UTS sign-in offers the reconnect, not Sign in.
-		utsAuth.setAuthStatus(managedStatus.signedOut, true);
-		await utsAuth.refreshAccount();
-		await utsAuthPage.verifyGatewayReconnectOffered();
-		const providerCallback = utsAuth.gate("callback");
-		await utsAuthPage.clickGatewayReconnect();
-		await utsAuth.verifyBody(
-			"authorize",
-			{ method: 0, flow: "loopback", reconnect: true },
-			"The provider card's reconnect should ask for the managed reconnect over loopback",
-		);
-		const providerGate = await providerCallback;
-		await utsAuthPage.clickCancel();
-		await providerGate.waitForAbort();
-		await utsAuthPage.verifyGatewayReconnectOffered();
 	});
 
 	test("enforces the sign-in gates across all five states and unlocks Notebooks", async ({

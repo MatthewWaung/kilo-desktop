@@ -110,6 +110,11 @@
 	outline: none;
 }
 
+.chat-composer-surface .aui-lexical-input,
+.chat-composer-provider-prompt {
+	min-height: 3.5rem;
+}
+
 /* Lexical wraps the placeholder in an unstyled aria-hidden div; position that
    wrapper so it inherits the editor's padding and lines up with the caret. */
 .aui-lexical-editor > :has(> .aui-lexical-placeholder) {

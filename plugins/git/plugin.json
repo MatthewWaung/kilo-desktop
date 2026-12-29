@@ -141,10 +141,6 @@
 				{
 					"id": "branch",
 					"slot": "branch"
-				},
-				{
-					"id": "init",
-					"slot": "setup"
 				}
 			],
 			"kilo.work-sessions/workspace-source": [

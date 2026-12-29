@@ -6,7 +6,6 @@ import {
 	expectElementToBeVisible,
 	getLocatorByTestId,
 } from "@anaconda/playwright-utils";
-import { getPage } from "@anaconda/playwright-utils/page-utils";
 
 /**
  * Longer than the catalog request's 15s product bound plus one retry, so a
@@ -17,14 +16,14 @@ const CATALOG_SETTLED_TIMEOUT_MS = 45_000;
 
 /**
  * Page object for kilo.shell's Settings → AI Providers: the provider list read
- * from kilo.core's AI providers, with the Kilo Gateway panel on top.
+ * from kilo.core's AI providers, with the MoreCup setup entry on top.
  */
 export class AiProvidersPage {
 	private readonly section = () => getLocatorByTestId("kilo-providers-page");
 	private readonly nav = () => getLocatorByTestId("settings-section-ai-providers");
 	private readonly loading = () => getLocatorByTestId("kilo-providers-loading");
 	private readonly catalogError = () => getLocatorByTestId("kilo-providers-error");
-	private readonly kiloCard = () => getLocatorByTestId("kilo-providers-row-kilo");
+	private readonly moreCupCard = () => getLocatorByTestId("kilo-providers-row-morecup");
 	private readonly addProvider = () => getLocatorByTestId("kilo-providers-add-provider");
 	private readonly addDialog = () => getLocatorByTestId("kilo-providers-add-dialog");
 	// Catalog choices; the custom-provider entry shares the prefix.
@@ -32,8 +31,6 @@ export class AiProvidersPage {
 		this.addDialog().locator(
 			'[data-qa-id^="kilo-providers-add-"]:not([data-qa-id="kilo-providers-add-custom"])',
 		);
-	private readonly login = () => getLocatorByTestId("kilo-account-login");
-	private readonly logout = () => getLocatorByTestId("kilo-account-logout");
 
 	async openFromSettings(): Promise<void> {
 		await click(this.nav());
@@ -57,32 +54,10 @@ export class AiProvidersPage {
 		}
 	}
 
-	/**
-	 * Asserts the Kilo Gateway row finished loading: either the signed-out
-	 * Sign in button or the signed-in Sign out button (details stay expanded).
-	 * Does not complete OAuth in CI.
-	 */
-	async verifyKiloLoginOrSignedIn(): Promise<void> {
+	async verifyMoreCupSetup(): Promise<void> {
 		await this.verifyLoaded();
-		await this.verifyCatalogLoaded();
-		await expectElementToBeVisible(this.kiloCard(), "Kilo Gateway card should be visible");
-		await getPage().waitForFunction(() => {
-			if (document.querySelector('[data-qa-id="kilo-account-login"]')) return true;
-			return Boolean(document.querySelector('[data-qa-id="kilo-account-logout"]'));
-		});
-		if (await this.login().isVisible()) {
-			await expectElementToBeVisible(
-				this.login(),
-				"Kilo Sign in button should be visible when signed out",
-			);
-			return;
-		}
-		await expectElementToBeVisible(
-			this.logout(),
-			"Kilo Sign out button should be visible when signed in",
-		);
+		await expectElementToBeVisible(this.moreCupCard(), "MoreCup AI card should be visible");
 	}
-
 	/**
 	 * The AI providers come from kilo.core's running Kilo server: once read,
 	 * Add AI Provider lists the catalog to connect (a fresh profile has none

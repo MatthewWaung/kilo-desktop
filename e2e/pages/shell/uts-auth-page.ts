@@ -44,7 +44,7 @@ function pinnedCliVersion(): string {
 
 /**
  * Every surface the managed (UTS) Kilo account draws: Settings → Account, the
- * Kilo Gateway card under AI Providers, the sidebar dock, the Notebooks and
+ * sidebar dock, the Notebooks and
  * Conda Environments sign-in gates, first-run onboarding, and the OS hand-offs
  * (browser URLs and clipboard) the account actions make.
  */
@@ -84,18 +84,6 @@ export class UtsAuthPage {
 	private readonly dashboard = () => getLocatorByTestId("kilo-account-dashboard");
 	private readonly profileError = () => getLocatorByTestId("kilo-account-profile-error");
 	private readonly profileRetry = () => getLocatorByTestId("kilo-account-profile-retry");
-
-	private readonly gatewayRow = () => getLocatorByTestId("kilo-providers-row-kilo");
-	private readonly settledGatewayRow = () =>
-		getLocator('[data-qa-id="kilo-providers-row-kilo"]:not([data-state="loading"])');
-	private readonly gatewayEmail = () => getLocatorByTestId("kilo-account-email");
-	private readonly gatewayLogin = () => getLocatorByTestId("kilo-account-login");
-	private readonly gatewayReconnect = () => getLocatorByTestId("kilo-account-reconnect");
-	private readonly gatewayLogout = () => getLocatorByTestId("kilo-account-logout");
-	private readonly gatewaySignOutBanner = () => getLocatorByTestId("kilo-provider-signout-error");
-	private readonly gatewaySignOutMessage = () =>
-		getLocatorByTestId("kilo-provider-signout-message");
-	private readonly gatewaySignOutRetry = () => getLocatorByTestId("kilo-provider-signout-retry");
 
 	private readonly sidebarAccount = () => getLocatorByTestId("sidebar-kilo-account");
 	private readonly sidebarSignIn = () => getLocatorByTestId("sidebar-kilo-login");
@@ -532,25 +520,6 @@ export class UtsAuthPage {
 		await expectElementToBeEnabled(this.signInButton(), "Sign in should come back");
 	}
 
-	async verifyProviderSignOutFence(): Promise<void> {
-		await expectElementToBeVisible(this.gatewaySignOutBanner(), {
-			message: "The Kilo Gateway card should show the sign-out retry notice",
-		});
-		await expectElementToHaveText(this.gatewaySignOutMessage(), utsAuthCopy.signOutFence, {
-			message: "The Kilo Gateway card should name the durable sign-out fence",
-		});
-		await expectElementToBeVisible(this.gatewaySignOutRetry(), {
-			message: "The Kilo Gateway card should offer Retry",
-		});
-		await expectElementToBeHidden(this.gatewayLogin(), {
-			message: "The Kilo Gateway card should not offer Sign in during a sign-out fence",
-		});
-	}
-
-	async clickGatewaySignOutRetry(): Promise<void> {
-		await click(this.gatewaySignOutRetry());
-	}
-
 	// — Sidebar dock ——————————————————————————————————————————————————
 
 	async verifySidebarSignedIn(name: string): Promise<void> {
@@ -652,7 +621,7 @@ export class UtsAuthPage {
 		await click(this.sidebarSignOut());
 	}
 
-	// — AI Providers: Kilo Gateway card ————————————————————————————————
+	// — AI Providers ————————————————————————————————
 
 	async openAiProvidersSection(): Promise<void> {
 		await click(getLocatorByTestId("settings-section-ai-providers"));
@@ -663,68 +632,6 @@ export class UtsAuthPage {
 			message: "The provider catalog should finish loading",
 			timeout: utsAuthTimeouts.catalogMs,
 		});
-		await expectElementToBeVisible(this.settledGatewayRow(), {
-			message: "The Kilo Gateway card should finish reading the account",
-			timeout: utsAuthTimeouts.accountSettledMs,
-		});
-	}
-
-	async verifyGatewaySignedOut(): Promise<void> {
-		await expectElementToHaveAttribute(this.gatewayRow(), "data-state", "summary", {
-			message: "A signed-out Kilo Gateway card should stay collapsed",
-		});
-		await expectElementToBeVisible(this.gatewayLogin(), {
-			message: "A signed-out Kilo Gateway card should offer Sign in",
-		});
-		await expectElementToBeHidden(this.gatewayLogout(), {
-			message: "A signed-out Kilo Gateway card should not offer Sign out",
-		});
-	}
-
-	async verifyGatewaySignedIn(email: string): Promise<void> {
-		await expectElementToHaveAttribute(this.gatewayRow(), "data-state", "expanded", {
-			message: "A signed-in Kilo Gateway card should expand to its account details",
-		});
-		await expectElementToHaveText(this.gatewayEmail(), email, {
-			message: `The Kilo Gateway card should show ${email}`,
-		});
-		await expectElementToBeVisible(this.balance(), {
-			message: "The Kilo Gateway card should show the account's balance",
-		});
-		await expectElementToBeHidden(this.gatewayLogin(), {
-			message: "A signed-in Kilo Gateway card should not offer Sign in",
-		});
-	}
-
-	/** An expired or inactive grant: the card offers only Sign out, never Sign in. */
-	async verifyGatewayExpired(): Promise<void> {
-		await expectElementToBeVisible(this.gatewayLogout(), {
-			message: "An expired Kilo sign-in should offer Sign out on the Kilo Gateway card",
-		});
-		await expectElementToBeHidden(this.gatewayLogin(), {
-			message: "An expired Kilo sign-in should not offer Sign in",
-		});
-	}
-
-	async verifyGatewayReconnectOffered(): Promise<void> {
-		await expectElementToBeVisible(this.gatewayReconnect(), {
-			message: "A pre-UTS sign-in should offer Reconnect on the Kilo Gateway card",
-		});
-		await expectElementToBeHidden(this.gatewayLogin(), {
-			message: "A pre-UTS sign-in should not offer a plain Sign in",
-		});
-	}
-
-	async clickGatewayLogin(): Promise<void> {
-		await click(this.gatewayLogin());
-	}
-
-	async clickGatewayReconnect(): Promise<void> {
-		await click(this.gatewayReconnect());
-	}
-
-	async clickGatewayLogout(): Promise<void> {
-		await click(this.gatewayLogout());
 	}
 
 	// — Sign-in gates: Notebooks and Conda Environments ————————————————

@@ -78,6 +78,13 @@ function clientOf(client: Partial<GitClientSlice>): GitClientSlice {
 	};
 }
 
+const regularRepository: GitClientSlice["repositoryType"] = (directory = "/repos/project") =>
+	Promise.resolve({
+		kind: "regular",
+		topLevelWorkingDirectory: directory,
+		gitDir: join(directory, ".git"),
+	});
+
 /** A status result with the given current branch and a clean tree. */
 function statusOn(currentBranch: string) {
 	return () =>
@@ -748,6 +755,7 @@ describe("GitService", () => {
 				workspaces: folders("/repos/project"),
 				createClient: () =>
 					clientOf({
+						repositoryType: regularRepository,
 						worktrees: () =>
 							Promise.resolve([
 								entry(),
@@ -777,6 +785,7 @@ describe("GitService", () => {
 				workspaces: folders("/repos/project"),
 				createClient: () =>
 					clientOf({
+						repositoryType: regularRepository,
 						worktrees: () =>
 							Promise.resolve([
 								entry(),
@@ -815,6 +824,7 @@ describe("GitService", () => {
 				pathIdentity: windowsPaths,
 				createClient: () =>
 					clientOf({
+						repositoryType: regularRepository,
 						worktrees: () =>
 							Promise.resolve([
 								entry({ path: `${LONG_TEMP}\\repo` }),
@@ -844,7 +854,7 @@ describe("GitService", () => {
 			]);
 		});
 
-		it("resolves null for a non-repository directory", async () => {
+		it("resolves null when the repository disappears between detection and listing", async () => {
 			const gitError = new GitError(
 				stringResult({ gitError: GitErrorCode.NotAGitRepository, exitCode: 128 }),
 				["worktree", "list"],
@@ -853,7 +863,11 @@ describe("GitService", () => {
 			const service = new GitService({
 				logger,
 				workspaces: folders("/not/a/repo"),
-				createClient: () => clientOf({ worktrees: () => Promise.reject(gitError) }),
+				createClient: () =>
+					clientOf({
+						repositoryType: regularRepository,
+						worktrees: () => Promise.reject(gitError),
+					}),
 			});
 
 			await expect(service.worktrees("/not/a/repo")).resolves.toBeNull();
@@ -864,7 +878,10 @@ describe("GitService", () => {
 				logger,
 				workspaces: folders("/repos/project"),
 				createClient: () =>
-					clientOf({ worktrees: () => Promise.reject(new GitNotDetectedError()) }),
+					clientOf({
+						repositoryType: regularRepository,
+						worktrees: () => Promise.reject(new GitNotDetectedError()),
+					}),
 			});
 
 			await expect(service.worktrees("/repos/project")).rejects.toMatchObject({
@@ -909,6 +926,7 @@ describe("GitService", () => {
 				workspaces: folders("/repos/project"),
 				createClient: () =>
 					clientOf({
+						repositoryType: regularRepository,
 						worktrees: () =>
 							Promise.resolve([
 								entry(),
@@ -940,6 +958,7 @@ describe("GitService", () => {
 				pathIdentity: windowsPaths,
 				createClient: () =>
 					clientOf({
+						repositoryType: regularRepository,
 						worktrees: () =>
 							Promise.resolve([
 								entry({ path: `${LONG_TEMP}\\repo` }),
@@ -967,7 +986,11 @@ describe("GitService", () => {
 			const service = new GitService({
 				logger,
 				workspaces: folders("/repos/project"),
-				createClient: () => clientOf({ worktrees: () => Promise.resolve([entry()]) }),
+				createClient: () =>
+					clientOf({
+						repositoryType: regularRepository,
+						worktrees: () => Promise.resolve([entry()]),
+					}),
 			});
 
 			await expect(
@@ -982,7 +1005,11 @@ describe("GitService", () => {
 			const service = new GitService({
 				logger,
 				workspaces: folders("/repos/project"),
-				createClient: () => clientOf({ worktrees: () => Promise.resolve([entry()]) }),
+				createClient: () =>
+					clientOf({
+						repositoryType: regularRepository,
+						worktrees: () => Promise.resolve([entry()]),
+					}),
 			});
 
 			await expect(

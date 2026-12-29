@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { KernelError } from "@kilo-desktop/kernel";
-import type { WorkSessionIsolation } from "@kilo-desktop/plugin-work-sessions/contracts";
+import {
+	NewWorkSessionOption,
+	type WorkSessionIsolation,
+} from "@kilo-desktop/plugin-work-sessions/contracts";
 
 import {
 	bootGitHost,
@@ -1126,37 +1129,9 @@ describe("the New Session page's branch picker", () => {
 	});
 });
 
-describe("Initialize Git on the New Session page", () => {
-	it("initializes a folder that is not a repository, then has the page read it again", async () => {
-		const directory = "/workspace/plain";
-		let type: GitRepositoryType = { kind: "missing" };
-		const inits: string[] = [];
-		const onChanged = vi.fn();
-		const host = await bootGitHost({
-			repository: {
-				repositoryType: () => type,
-				branches: () => ({ currentBranch: "main", branches: [], recentBranches: [] }),
-				init: (input: { directory: string }) => {
-					inits.push(input.directory);
-					type = { kind: "regular", topLevelWorkingDirectory: directory, gitDir: ".git" };
-				},
-			},
-		});
-		host.render(
-			<NewWorkSessionOptionHost
-				host={host}
-				optionId="init"
-				repositoryDirectory={directory}
-				directory={directory}
-				onChanged={onChanged}
-			/>,
-		);
-		const button = page.getByTestId("git-init-new-session-button");
+it("only contributes a Git option for the New Session page's repository controls", async () => {
+	const host = await bootGitHost();
+	const options = host.renderer.extensions.list(NewWorkSessionOption);
 
-		await button.click();
-
-		await vi.waitFor(() => expect(inits).toEqual([directory]), WAIT);
-		await vi.waitFor(() => expect(onChanged).toHaveBeenCalled(), WAIT);
-		await expect.element(button).not.toBeInTheDocument();
-	});
+	expect(options.map((option) => option.metadata.slot)).toEqual(["branch"]);
 });

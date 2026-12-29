@@ -102,8 +102,9 @@ describe("formatRelativeTimeLabel", () => {
 		expect(formatRelativeTimeLabel(NOW - 5 * 60_000, NOW)).toBe("5m");
 		expect(formatRelativeTimeLabel(NOW - 3 * 3_600_000, NOW)).toBe("3h");
 		expect(formatRelativeTimeLabel(NOW - 2 * 86_400_000, NOW)).toBe("2d");
-		const dated = formatRelativeTimeLabel(NOW - 30 * 86_400_000, NOW);
-		expect(dated).toMatch(/[A-Z][a-z]{2} \d{1,2}/);
+		const older = NOW - 30 * 86_400_000;
+		const localDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+		expect(formatRelativeTimeLabel(older, NOW)).toBe(localDate.format(older));
 	});
 });
 

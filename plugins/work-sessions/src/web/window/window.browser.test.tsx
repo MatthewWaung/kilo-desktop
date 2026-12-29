@@ -81,7 +81,7 @@ describe("the window object", () => {
 
 		await expect
 			.element(page.getByTestId("session-list-workspace-filter"))
-			.toHaveTextContent("默认");
+			.toHaveAccessibleName("Filter by workspace: 默认");
 	});
 
 	it("honors the window's saved All workspaces focus", async () => {

@@ -231,8 +231,8 @@ function LocationRow({
  * Without a starter, the page offers tool tiles for pane kinds with
  * `launch.newSession`. In either case, commands can start an empty session or
  * a session with a tool. A `new-work-session-option` may take the place of the
- * read-only branch (kilo.git's branch picker) or, for a folder not under version
- * control, of the isolation control (kilo.git's Initialize Git).
+ * read-only branch (kilo.git's branch picker) or offer setup for a folder
+ * without isolation options.
  */
 export function NewWorkSessionPage() {
 	const panes = useDomainObject(Panes);

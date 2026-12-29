@@ -4,7 +4,6 @@ import type { DomainObjectHandle } from "@kilo-desktop/kernel";
 import { useDomainObject } from "@kilo-desktop/kernel/web";
 import {
 	connectedMoreCupModels,
-	KILO_TERMS_URL,
 	Models,
 	MORECUP_PROVIDER,
 } from "@kilo-desktop/plugin-core/contracts";
@@ -22,6 +21,7 @@ import { Field, FieldLabel } from "@kilo-desktop/ui/components/field";
 import type { DialogProps } from "../../contracts";
 import { useTermsAcceptance } from "../account/use-terms-acceptance";
 import { ApiKeyField } from "./ApiKeyField";
+import { ProviderTermsNotice } from "./ProviderTermsNotice";
 
 const INVITATION_URL = "https://www.morecupai.com/login?invite=37LUV8SP5X";
 
@@ -90,15 +90,7 @@ export function MoreCupDialog({ close }: DialogProps) {
 							disabled={saving}
 						/>
 					</Field>
-					{terms.pending && (
-						<p className="text-muted-foreground text-sm">
-							首次使用请阅读{" "}
-							<a href={KILO_TERMS_URL} target="_blank" rel="noreferrer" className="underline">
-								Kilo 服务条款
-							</a>
-							。
-						</p>
-					)}
+					{terms.pending ? <ProviderTermsNotice action="connect" /> : null}
 					{(status === "error" || terms.error) && (
 						<p role="alert" className="text-destructive text-sm">
 							{terms.error
@@ -111,7 +103,7 @@ export function MoreCupDialog({ close }: DialogProps) {
 							取消
 						</Button>
 						<Button type="submit" disabled={!apiKey || saving || !models}>
-							{saving ? "正在连接…" : terms.pending ? "同意条款并连接" : "连接"}
+							{saving ? "正在连接…" : "连接"}
 						</Button>
 					</DialogFooter>
 				</form>

@@ -29,7 +29,8 @@ let copy: string;
 beforeEach(async () => {
 	root = await realpath(await mkdtemp(path.join(tmpdir(), "kilo-open-work-session-")));
 	app = path.join(root, "app");
-	copy = path.join(app, ".kilo", "worktrees", "brave-fox");
+	// FakeVcs appends a slash-delimited worktree path to the repository path.
+	copy = path.posix.join(app, ".kilo", "worktrees", "brave-fox");
 	await mkdir(copy, { recursive: true });
 	await writeFile(path.join(app, "README.md"), "app");
 	await writeFile(path.join(copy, "README.md"), "copy");

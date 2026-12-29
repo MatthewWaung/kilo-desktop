@@ -81,9 +81,7 @@ test.describe("Side menu edge cases @packaged", () => {
 		await sidemenuPage.closeWithEscape();
 	});
 
-	// The trigger label truncates; a name longer than the sidebar must not
-	// widen the trigger past it.
-	test("Verify a very long workspace name stays inside the filter trigger", async ({
+	test("Verify a very long workspace name stays inside the workspace directory", async ({
 		sidemenuPage,
 		sessionListPage,
 	}) => {
@@ -94,8 +92,7 @@ test.describe("Side menu edge cases @packaged", () => {
 
 		restoreAllWorkspacesFilter = true;
 		await sidemenuPage.focusWorkspaceInFilter(DATA.longWorkspaceName);
-		await sidemenuPage.verifyFilterTriggerFitsSidebar();
-		await sidemenuPage.verifyFilterLabelIsTruncated(DATA.longWorkspaceName);
+		await sidemenuPage.verifyWorkspaceDirectoryLabelFitsSidebar(DATA.longWorkspaceName);
 	});
 
 	// With far more workspaces than fit, the picker's own search still finds

@@ -505,6 +505,10 @@
 				{
 					"id": "morecup",
 					"title": "连接 MoreCup AI"
+				},
+				{
+					"id": "add-ai-provider",
+					"title": "Add AI Provider"
 				}
 			],
 			"kilo.shell/sidebar-notice": [

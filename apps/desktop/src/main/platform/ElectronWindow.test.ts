@@ -165,7 +165,7 @@ describe("ElectronWindow theme chrome", () => {
 		expect(createdWindows[0]?.options.titleBarOverlay).toMatchObject({
 			color: TRANSPARENT_WINDOW_BACKGROUND,
 			symbolColor: "#d4d4d4",
-			height: 47,
+			height: 36,
 		});
 	});
 
@@ -203,6 +203,7 @@ describe("ElectronWindow theme chrome", () => {
 		windows.create({ isDevelopment: false });
 
 		expect(createdWindows[0]?.options.backgroundColor).toBe("#ffffff");
+		expect(createdWindows[0]?.options.titleBarOverlay).toMatchObject({ height: 47 });
 		expect(createdWindows[0]?.options.icon).toBe(
 			path.join(electronApp.getAppPath(), "assets/icon.png"),
 		);

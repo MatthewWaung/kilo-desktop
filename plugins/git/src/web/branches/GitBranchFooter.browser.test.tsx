@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 
-import { KernelError } from "@kilo-desktop/kernel";
 import { useExtensions } from "@kilo-desktop/kernel/web";
 import { ComposerAction, type ComposerContext } from "@kilo-desktop/plugin-chat/contracts";
 
@@ -13,8 +12,6 @@ const WAIT = { timeout: 5_000 };
 /** kilo.git's repository in main, over folders the test describes. */
 class FakeRepositories {
 	readonly folders = new Map<string, { branch: string | null } | "missing">();
-	readonly inits: string[] = [];
-	failInit = false;
 
 	readonly fake = {
 		repositoryType: ({ directory }: { directory: string }): GitRepositoryType => {
@@ -31,11 +28,6 @@ class FakeRepositories {
 				branches: [],
 				recentBranches: [],
 			};
-		},
-		init: ({ directory }: { directory: string }) => {
-			if (this.failInit) throw new KernelError("CONFLICT", "permission denied");
-			this.inits.push(directory);
-			this.folders.set(directory, { branch: "main" });
 		},
 	};
 }
@@ -100,30 +92,22 @@ describe("the branch under a chat's composer", () => {
 		expect(page.getByTestId("git-branch-label").query()).toBeNull();
 
 		await renderFooter(repositories, null);
-		expect(page.getByTestId("git-init-thread-button").query()).toBeNull();
+		expect(page.getByTestId("git-branch-label").query()).toBeNull();
 	});
 
-	it("initializes a folder that is not a repository, then shows its branch", async () => {
+	it("hides Git controls when the chat's folder is no longer a repository", async () => {
+		const directory = "/projects/app";
 		const repositories = new FakeRepositories();
-		repositories.folders.set("/projects/plain", "missing");
-		await renderFooter(repositories, "/projects/plain");
+		repositories.folders.set(directory, { branch: "main" });
+		await renderFooter(repositories, directory);
+		const branch = page.getByTestId("git-branch-label");
+		await expect.element(branch).toHaveTextContent("main");
 
-		await page.getByTestId("git-init-thread-button").click();
+		repositories.folders.set(directory, "missing");
+		window.dispatchEvent(new Event("focus"));
 
-		await vi.waitFor(() => expect(repositories.inits).toEqual(["/projects/plain"]), WAIT);
-		await expect.element(page.getByTestId("git-branch-label").getByText("main")).toBeVisible();
-	});
-
-	it("says why git could not be initialized", async () => {
-		const repositories = new FakeRepositories();
-		repositories.folders.set("/projects/plain", "missing");
-		repositories.failInit = true;
-		await renderFooter(repositories, "/projects/plain");
-
-		await page.getByTestId("git-init-thread-button").click();
-
-		await expect.element(page.getByText("Could not initialize git")).toBeVisible();
-		await expect.element(page.getByTestId("git-init-thread-button")).toBeEnabled();
+		await expect.element(branch).not.toBeInTheDocument();
+		expect(page.getByRole("button", { name: "Initialize Git" }).query()).toBeNull();
 	});
 
 	it("reads the branch again when a worktree's branch is renamed", async () => {

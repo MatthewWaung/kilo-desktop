@@ -57,7 +57,12 @@ describe("shell frame", () => {
 		root.lang = "zh-CN";
 		try {
 			await renderShell([product()]);
-			await page.getByRole("button", { name: "设置" }).click();
+			const settings = page.getByRole("button", { name: "设置" });
+			await settings.hover();
+			const tooltip = page.getByTestId("nav-settings-tooltip");
+			await expect.element(tooltip).toBeVisible();
+			await expect.element(tooltip).toHaveTextContent("设置");
+			await settings.click();
 			await page.getByRole("searchbox", { name: "搜索设置" }).fill("聊天字号");
 			await page.getByTestId("settings-result-kilo.shell/chat-text-size").click();
 			await expect.element(page.getByTestId("appearance-settings")).toBeVisible();
@@ -106,7 +111,16 @@ describe("shell frame", () => {
 		await expect.element(page.getByText("Home body")).toBeVisible();
 		const homeBody = page.getByText("Home body").element();
 
-		await page.getByTestId("nav-settings").click();
+		const settings = page.getByRole("button", { name: "Settings" });
+		await settings.hover();
+		const tooltip = page.getByTestId("nav-settings-tooltip");
+		await expect.element(tooltip).toBeVisible();
+		await expect.element(tooltip).toHaveTextContent("Settings");
+		await expect.element(tooltip).toHaveAttribute("data-side", "top");
+		expect(tooltip.element().getBoundingClientRect().bottom).toBeLessThan(
+			settings.element().getBoundingClientRect().top,
+		);
+		await settings.click();
 		await expect
 			.element(page.getByRole("dialog", { name: "Settings" }))
 			.toContainElement(page.getByTestId("settings-page").element());
@@ -208,7 +222,7 @@ describe("top bar", () => {
 		await expect.element(page.getByText("Home body")).toBeVisible();
 
 		await expect.element(header()).toHaveAttribute("data-collapsed");
-		await expect.poll(headerHeight).toBeLessThanOrEqual(8);
+		await expect.poll(headerHeight).toBe(4);
 	});
 
 	it.each([
@@ -242,7 +256,7 @@ describe("top bar", () => {
 		await page.getByTestId("right-sidebar-panel-acme.panels/outline").click();
 		await expect.element(page.getByText("Outline body")).toBeVisible();
 		await expect.element(header()).toHaveAttribute("data-collapsed");
-		await expect.poll(headerHeight).toBeLessThanOrEqual(8);
+		await expect.poll(headerHeight).toBe(4);
 
 		const top = (testId: string) => page.getByTestId(testId).element().getBoundingClientRect().top;
 		await expect.poll(() => top("right-sidebar")).toBe(top("shell-main"));
@@ -319,6 +333,16 @@ describe("top bar", () => {
 			),
 		]);
 		await expect.element(page.getByTestId("pane-island")).toBeVisible();
+
+		const main = page.getByTestId("shell-main").element();
+		await expect
+			.poll(
+				() => main.getBoundingClientRect().top - header().element().getBoundingClientRect().bottom,
+			)
+			.toBe(4);
+		expect(page.getByTestId("sidebar-titlebar").element().getBoundingClientRect().bottom).toBe(
+			main.getBoundingClientRect().top,
+		);
 
 		const railBox = page.getByTestId("sidebar-resize").element().getBoundingClientRect();
 		const islandBox = page.getByTestId("pane-island").element().getBoundingClientRect();

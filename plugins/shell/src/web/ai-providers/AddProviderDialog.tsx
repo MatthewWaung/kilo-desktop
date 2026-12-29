@@ -49,6 +49,7 @@ import {
 	EMBEDDED_CUSTOM_PROVIDER_CONTENT_CLASS_NAME,
 } from "./CustomProviderDialog";
 import { ProviderConnectForm } from "./ProviderConnectDialog";
+import { ProviderTermsNotice } from "./ProviderTermsNotice";
 
 type ProviderChoice = { type: "catalog"; provider: AiProvider } | { type: "custom" };
 
@@ -58,6 +59,7 @@ export function AddProviderDialog({
 	other,
 	blockedIds,
 	pending,
+	termsPending,
 	connectError,
 	saveError,
 	onOpenChange,
@@ -76,6 +78,7 @@ export function AddProviderDialog({
 	other: readonly AiProvider[];
 	blockedIds: readonly string[];
 	pending: boolean;
+	termsPending: boolean;
 	connectError: string | null;
 	saveError: string | null;
 	onOpenChange: (open: boolean) => void;
@@ -100,7 +103,8 @@ export function AddProviderDialog({
 	const [choice, setChoice] = useState<ProviderChoice | null>(null);
 	const [search, setSearch] = useState("");
 	const allCatalog = [...recommended, ...other];
-	const skipChooseStep = allCatalog.length === 0;
+	const [startedWithCustom] = useState(termsPending || allCatalog.length === 0);
+	const skipChooseStep = startedWithCustom;
 
 	const changeOpen = (next: boolean) => {
 		if (!next && pending) return;
@@ -173,6 +177,7 @@ export function AddProviderDialog({
 						blockedIds={blockedIds}
 						pending={pending}
 						error={saveError}
+						{...(termsPending ? { stepIndicator: <ProviderTermsNotice action="save" /> } : {})}
 						{...(!skipChooseStep ? { onBack: back } : {})}
 						onCancel={() => changeOpen(false)}
 						onSubmit={onSaveCustom}

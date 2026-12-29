@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 import { KernelError, type DomainObjectProvider, type PluginSdk } from "@kilo-desktop/kernel";
@@ -50,6 +50,8 @@ export interface WorkspacesOptions {
 }
 
 const HAS_WORKSPACES = "hasWorkspaces";
+const DEFAULT_WORKSPACE_NAME = "default";
+const LEGACY_DEFAULT_WORKSPACE_NAME = "默认";
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
@@ -86,6 +88,33 @@ export function readStoredWorkspaces(
 	return { workspaces, activeId };
 }
 
+function findLegacyStarter(
+	workspaces: readonly Workspace[],
+	directory: string,
+): Workspace | undefined {
+	if (!workspaces.some((workspace) => workspace.name === LEGACY_DEFAULT_WORKSPACE_NAME)) return;
+
+	let managedPath = path.resolve(directory);
+	try {
+		managedPath = realpathSync.native(managedPath);
+	} catch {
+		// A missing managed folder can still be identified by its stored path.
+	}
+	const comparable = comparablePath(managedPath);
+	const matches = workspaces.filter(({ folders }) =>
+		folders.some((folder) => comparablePath(folder.path) === comparable),
+	);
+	const [starter] = matches;
+	if (
+		matches.length === 1 &&
+		starter?.name === LEGACY_DEFAULT_WORKSPACE_NAME &&
+		starter.folders.length === 1 &&
+		starter.folders[0]?.isPrimary
+	) {
+		return starter;
+	}
+}
+
 /**
  * Workspaces in main. They persist in the plugin's kv as one value, so each
  * change is a single atomic write; the domain object mirrors it with folder
@@ -100,7 +129,9 @@ export function readStoredWorkspaces(
  * again if saving fails; the folder the last one went in is remembered in its
  * own kv namespace as the default location for the next. An empty profile
  * gets a starter only after import succeeds; workspace, selection and the
- * one-time marker are saved together so opting out survives a restart.
+ * one-time marker are saved together so opting out survives a restart. An old
+ * starter's name is migrated before publishing, once, without changing its
+ * identity or folder.
  */
 export function activateWorkspaces(
 	sdk: PluginSdk,
@@ -113,6 +144,28 @@ export function activateWorkspaces(
 	const initial = readStoredWorkspaces(initialRaw, (message) => sdk.logger.warn(message));
 	let currentWorkspaces = initial.workspaces;
 	let currentActiveId = initial.activeId;
+	const defaultDirectory = options.defaultWorkspaceDirectory;
+	if (
+		defaultDirectory &&
+		initialRaw.defaultWorkspaceInitialized &&
+		!initialRaw.defaultWorkspaceNameMigrated
+	) {
+		const starter = findLegacyStarter(currentWorkspaces, defaultDirectory);
+		const renamed =
+			starter &&
+			currentWorkspaces.map((workspace) =>
+				workspace === starter ? { ...workspace, name: DEFAULT_WORKSPACE_NAME } : workspace,
+			);
+		try {
+			store.set({
+				defaultWorkspaceNameMigrated: true,
+				...(renamed && { workspaces: renamed }),
+			});
+			if (renamed) currentWorkspaces = renamed;
+		} catch (reason) {
+			sdk.logger.warn("Couldn't migrate the default workspace name.", reason);
+		}
+	}
 
 	const { documentsDirectory } = options;
 	const newFolderLocation = createNewFolderLocation({
@@ -319,11 +372,11 @@ export function activateWorkspaces(
 		clearInterval(folderTimer);
 	});
 
-	const defaultDirectory = options.defaultWorkspaceDirectory;
 	function initializeDefaultWorkspace(directory: string): void {
+		const initialized = { defaultWorkspaceInitialized: true, defaultWorkspaceNameMigrated: true };
 		try {
 			if (initial.workspaces.length > 0 || currentWorkspaces.length > 0) {
-				save({ defaultWorkspaceInitialized: true });
+				save(initialized);
 				return;
 			}
 			mkdirSync(path.dirname(directory), { recursive: true });
@@ -331,7 +384,7 @@ export function activateWorkspaces(
 				const timestamp = now();
 				const workspace: Workspace = {
 					id: createId(),
-					name: "默认",
+					name: DEFAULT_WORKSPACE_NAME,
 					color: DEFAULT_WORKSPACE_IDENTITY_COLOR,
 					folders: folderRecords(validateFolders(input)),
 					createdAt: timestamp,
@@ -340,7 +393,7 @@ export function activateWorkspaces(
 				save({
 					workspaces: [workspace],
 					activeId: workspace.id,
-					defaultWorkspaceInitialized: true,
+					...initialized,
 				});
 			});
 		} catch (reason) {

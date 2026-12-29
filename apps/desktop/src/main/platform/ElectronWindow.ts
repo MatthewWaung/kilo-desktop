@@ -19,9 +19,9 @@ import type { ElectronShell } from "./ElectronShell.js";
 
 type ThemeChromeByScheme = Readonly<Record<"light" | "dark", ThemeChromeColors>>;
 
-/** Matches the app header band (`h-12` = 48px). */
-const TITLEBAR_HEIGHT = 48;
-const TITLEBAR_OVERLAY_HEIGHT = TITLEBAR_HEIGHT - 1;
+const MAC_TITLEBAR_HEIGHT = 48;
+const WINDOWS_TITLEBAR_OVERLAY_HEIGHT = 36;
+const LINUX_TITLEBAR_OVERLAY_HEIGHT = 47;
 const TRAFFIC_LIGHT_SIZE = 14;
 
 /**
@@ -289,7 +289,7 @@ function titleBarOptions(chrome: ThemeChromeColors): BrowserWindowConstructorOpt
 			titleBarStyle: "hidden",
 			trafficLightPosition: {
 				x: 16,
-				y: Math.round((TITLEBAR_HEIGHT - TRAFFIC_LIGHT_SIZE) / 2),
+				y: Math.round((MAC_TITLEBAR_HEIGHT - TRAFFIC_LIGHT_SIZE) / 2),
 			},
 		};
 	}
@@ -297,7 +297,10 @@ function titleBarOptions(chrome: ThemeChromeColors): BrowserWindowConstructorOpt
 	return {
 		titleBarStyle: "hidden",
 		titleBarOverlay: {
-			height: TITLEBAR_OVERLAY_HEIGHT,
+			height:
+				process.platform === "win32"
+					? WINDOWS_TITLEBAR_OVERLAY_HEIGHT
+					: LINUX_TITLEBAR_OVERLAY_HEIGHT,
 			color: titleBarOverlayColor(chrome),
 			symbolColor: chrome.foreground,
 		},

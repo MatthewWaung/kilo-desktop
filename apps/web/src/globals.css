@@ -31,9 +31,9 @@
 	--window-controls-width: calc(
 		100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)
 	);
-	/* Titlebar rows centre on the traffic-light line (TITLEBAR_HEIGHT / 2 in
-	   ElectronWindow.ts) and never end above a Window Controls Overlay. */
-	--shell-titlebar-height: max(2.5rem, env(titlebar-area-height, 0px));
+	/* Follow the native overlay when present; otherwise leave room for the
+	   sidebar toggle and the macOS traffic lights. */
+	--shell-titlebar-height: env(titlebar-area-height, 2.5rem);
 	/* Quiet dividers (activity rails, code headers, nested rows). Derived so
 	   every theme's border weight carries through. */
 	--border-subtle: color-mix(in oklch, var(--border) 60%, transparent);
@@ -122,16 +122,23 @@
    criticalThemeStyle) so reload first-paint matches the loaded shell.
    `.app-shell-glass` stays a semantic marker; no second fill. */
 html {
-	--shell-glass-surface: var(--sidebar);
-	background: color-mix(
-		in srgb,
-		var(--shell-glass-surface) var(--shell-glass-opacity),
-		transparent
+	--shell-muted-foreground: var(--muted-foreground);
+	background: var(
+		--shell-glass-image,
+		color-mix(in srgb, var(--sidebar) var(--shell-glass-opacity), transparent)
 	);
 }
 
 .app-shell-glass {
 	background: transparent;
+}
+
+/* Tinted chrome may need more text contrast than panes or floating sidebars. */
+.app-shell-glass
+	> [data-slot="sidebar"]:not([data-transient="true"])
+	> [data-slot="sidebar-container"],
+.app-shell-glass > [data-slot="sidebar-inset"] > :is(.titlebar-row, [role="status"]) {
+	--muted-foreground: var(--shell-muted-foreground);
 }
 
 /* Electron titlebar drag. Keep the region on an ancestor that is NOT inside
@@ -153,7 +160,8 @@ html {
 
 @utility titlebar-row {
 	height: var(--shell-titlebar-height);
-	padding-top: calc(3rem - var(--shell-titlebar-height));
+	/* Center in the overlay, or on the macOS traffic-light line (24px). */
+	padding-top: max(0px, calc(env(titlebar-area-height, 3rem) - var(--shell-titlebar-height)));
 }
 
 /* A subtree may take another scheme than the app (the Focus reader's reading

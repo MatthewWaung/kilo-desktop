@@ -138,6 +138,7 @@ export interface WorkSessionsMainState {
 	readonly workSessions?: readonly WorkSession[];
 	readonly workspaces?: readonly Workspace[];
 	readonly activeWorkspaceId?: string | null;
+	readonly newFolderLocation?: string;
 	/** Panes by work session id. */
 	readonly panes?: Readonly<Record<string, WorkSessionPanes>>;
 	/** Saved layout presets; null leaves the layout presets domain object out. */
@@ -280,7 +281,23 @@ export function fakeWorkSessionsMain(initial: WorkSessionsMainState = {}) {
 					unavailableFolderIds: [],
 				},
 				methods: {
-					create: unused,
+					create: (input) => {
+						const id = `w-${++nextId}`;
+						const created = workspace(id, input.name?.trim() || "New workspace", {
+							...(input.color ? { color: input.color } : {}),
+							folders: input.folders.map((folder, position) => ({
+								...folder,
+								id: `f-${id}-${position}`,
+								position,
+							})),
+						});
+						provider.setState({
+							...provider.state,
+							workspaces: [...provider.state.workspaces, created],
+						});
+						sdk.context.set("hasWorkspaces", true);
+						return created;
+					},
 					update: unused,
 					remove: unused,
 					setActive: ({ id }) => {
@@ -289,8 +306,8 @@ export function fakeWorkSessionsMain(initial: WorkSessionsMainState = {}) {
 					},
 					authorize: () => ({ allowed: false }),
 					checkFolders: () => undefined,
-					newFolderLocation: () => ({ path: null }),
-					newFolderPath: unused,
+					newFolderLocation: () => ({ path: initial.newFolderLocation ?? null }),
+					newFolderPath: ({ parentPath, name }) => ({ path: `${parentPath}/${name}` }),
 					rememberNewFolderLocation: () => undefined,
 					revealInFileManager: ({ path }) => {
 						calls.revealInFileManager(path);

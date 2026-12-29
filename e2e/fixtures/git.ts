@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { BranchSelectorPage } from "../pages/git/branch-selector-page.js";
 import { ChangesPage } from "../pages/git/changes-page.js";
-import { InitButtonPage } from "../pages/git/init-button-page.js";
+import { GitInitPage } from "../pages/git/git-init-page.js";
 import { WorktreesPage } from "../pages/git/worktrees-page.js";
 import { configureHermeticIdentity, git } from "../utils/hermetic-git.js";
 import { removePathAfterAppStops } from "./shell.js";
@@ -18,13 +18,13 @@ interface Folder {
 type GitFixtures = {
 	changesPage: ChangesPage;
 	branchSelectorPage: BranchSelectorPage;
-	initButtonPage: InitButtonPage;
+	gitInitPage: GitInitPage;
 	worktreesPage: WorktreesPage;
 	/** A repository on `main` with one commit and an uncommitted change to README.md. */
 	gitWorkspace: Folder;
 	/** A clone with `origin` (main HEAD + feature) and a checkout history, so the popover has all three groups. */
 	gitBranchWorkspace: Folder;
-	/** A plain folder with files but NO `git init`, so the init entry points have a target. */
+	/** A plain folder with files and no Git repository. */
 	plainWorkspace: Folder;
 	/** A clean repository on `main` with one commit: what `git worktree add` needs. */
 	gitWorktreeRepo: Folder;
@@ -51,9 +51,9 @@ async function initRepository(directory: string, contents: string): Promise<void
 }
 
 /**
- * kilo.git's Changes pane, branch picker, Initialize Git button and worktree
- * isolation, over real repositories made per test. Specs start work sessions
- * from kilo.work-sessions' New Session page (with kilo.chat's starter).
+ * kilo.git's Changes pane, branch picker and worktree isolation, over real
+ * folders and repositories made per test. Specs start work sessions from
+ * kilo.work-sessions' New Session page (with kilo.chat's starter).
  */
 export const test = workSessionsTest.extend<GitFixtures>({
 	appIsolationKey: "git",
@@ -66,8 +66,8 @@ export const test = workSessionsTest.extend<GitFixtures>({
 		await use(new BranchSelectorPage());
 	},
 	// oxlint-disable-next-line no-empty-pattern -- Playwright requires `{}` destructuring
-	initButtonPage: async ({}, use) => {
-		await use(new InitButtonPage());
+	gitInitPage: async ({}, use) => {
+		await use(new GitInitPage());
 	},
 	// oxlint-disable-next-line no-empty-pattern -- Playwright requires `{}` destructuring
 	worktreesPage: async ({}, use) => {

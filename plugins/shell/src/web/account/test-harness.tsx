@@ -157,6 +157,7 @@ export async function bootAccount(
 		options.acceptFails ?? false,
 	);
 	const openSettings = vi.fn();
+	const openDialog = vi.fn();
 	const shellMain: PluginEntry = {
 		register(sdk) {
 			sdk.domainObjects.provide(Navigation, () => ({
@@ -167,7 +168,9 @@ export async function bootAccount(
 						openSettings(input);
 					},
 					goHome: () => {},
-					openDialog: () => {},
+					openDialog: (input) => {
+						openDialog(input);
+					},
 					openTakeover: () => {},
 					closeTakeover: () => {},
 					reportLocation: () => {},
@@ -210,7 +213,7 @@ export async function bootAccount(
 		initialState: {},
 		methods: { writeText },
 	}));
-	return { ...core, host, openSettings, openExternal, writeText };
+	return { ...core, host, openSettings, openDialog, openExternal, writeText };
 }
 
 /**

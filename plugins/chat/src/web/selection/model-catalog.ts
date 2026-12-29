@@ -157,21 +157,44 @@ export interface CatalogAccount {
 	readonly kiloSignInExpired?: boolean;
 }
 
-/** Desktop exposes the preset in order, limited to models reported by the CLI. */
-export function buildMoreCupCatalog(
-	state: Pick<ModelsState, "aiProviders" | "models">,
-): KiloModelCatalog {
-	const aiProviderId = MORECUP_PROVIDER.aiProviderId;
-	const provider = state.aiProviders[aiProviderId];
-	if (!provider?.connected) return { providers: [], models: [], defaults: {}, connected: [] };
+type CatalogState = Pick<ModelsState, "aiProviders" | "models" | "defaults" | "configuredModel">;
 
-	const models = connectedMoreCupModels(state);
-	const defaultModel = models[0];
+function desktopModels(state: Pick<CatalogState, "aiProviders" | "models">): ModelInfo[] {
+	return [
+		...connectedMoreCupModels(state),
+		...Object.values(state.models).filter(({ aiProviderId }) => {
+			const provider = state.aiProviders[aiProviderId];
+			return (
+				provider?.connected &&
+				aiProviderId !== MORECUP_PROVIDER.aiProviderId &&
+				!isKiloGatewayProvider(provider)
+			);
+		}),
+	];
+}
+
+export const needsDesktopAiProvider = (state: ModelsState) => desktopModels(state).length === 0;
+
+/** Desktop offers connected providers, with MoreCup limited to its ordered preset. */
+export function buildDesktopCatalog(state: CatalogState): KiloModelCatalog {
+	const aiProviderId = MORECUP_PROVIDER.aiProviderId;
+	const models = desktopModels(state);
+	const providerIds = new Set(models.map((model) => model.aiProviderId));
+	const selectable = Object.fromEntries(models.map((model) => [modelKey(model), model]));
+	const presetDefault = models.find((model) => model.aiProviderId === aiProviderId);
+	const configured = state.configuredModel;
+	const configuredModel =
+		configured && selectable[modelKey(configured)] ? configured : presetDefault;
 	return buildCatalogFromModels({
-		aiProviders: { [aiProviderId]: provider },
-		models: Object.fromEntries(models.map((entry) => [modelKey(entry), entry])),
-		defaults: defaultModel ? { [aiProviderId]: defaultModel.modelId } : {},
-		...(defaultModel ? { configuredModel: defaultModel } : {}),
+		aiProviders: Object.fromEntries(
+			Object.entries(state.aiProviders).filter(([id]) => providerIds.has(id)),
+		),
+		models: selectable,
+		defaults: {
+			...state.defaults,
+			...(presetDefault ? { [aiProviderId]: presetDefault.modelId } : {}),
+		},
+		...(configuredModel ? { configuredModel } : {}),
 	});
 }
 

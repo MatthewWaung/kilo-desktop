@@ -1,10 +1,4 @@
-import {
-	ChevronDownIcon,
-	FolderIcon,
-	FolderXIcon,
-	LayoutGridIcon,
-	TriangleAlertIcon,
-} from "lucide-react";
+import { FolderSearchIcon, TriangleAlertIcon } from "lucide-react";
 
 import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Button } from "@kilo-desktop/ui/components/button";
@@ -12,7 +6,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@kilo-desktop/ui/compon
 import {
 	useWorkspacePicker,
 	useWorkspacePickerSource,
-	workspaceGlyphColor,
 	WorkspacePickerRoot,
 	WorkspacePickerTrigger,
 } from "@kilo-desktop/ui/components/workspace-picker";
@@ -30,9 +23,9 @@ export function WorkspaceFilter({
 	onValueChange: (value: string | null) => void;
 }) {
 	return (
-		<div className="min-w-0 flex-1">
+		<div className="shrink-0">
 			<WorkspacePickerRoot
-				contentAlign="start"
+				contentAlign="end"
 				emptyLabel={EMPTY_LABEL}
 				unscopedValue={unscopedValue}
 				value={value}
@@ -47,31 +40,26 @@ export function WorkspaceFilter({
 function WorkspaceFilterTrigger() {
 	const { triggerLabel, active, isUnscoped } = useWorkspacePicker();
 	const { hasUnavailableFolders, openEdit } = useWorkspacePickerSource();
-	const glyph = workspaceGlyphColor(active?.color);
-	const Icon = active ? FolderIcon : isUnscoped ? FolderXIcon : LayoutGridIcon;
+	const label = uiText(`Filter by workspace: ${triggerLabel}`, `按工作区筛选：${triggerLabel}`);
 	const unavailableFolders = active ? hasUnavailableFolders(active.id) : false;
 
 	return (
-		<div className="flex min-w-0 flex-1 items-center gap-0.5">
+		<div className="flex items-center gap-0.5">
 			<WorkspacePickerTrigger
-				aria-label={uiText("Filter by workspace", "按工作区筛选")}
+				aria-label={label}
 				render={
 					<Button
 						type="button"
 						variant="ghost"
-						size="default"
+						size="icon-xs"
 						data-qa-id="session-list-workspace-filter"
-						// The enclosing sidebar row owns the hover wash, as on workspace rows.
-						className="h-[30px] min-w-0 flex-1 justify-start gap-2 rounded-md font-normal hover:bg-transparent aria-expanded:bg-transparent"
+						data-active={Boolean(active) || isUnscoped || undefined}
+						title={label}
+						className="text-muted-foreground data-active:text-sidebar-foreground shrink-0 rounded-md"
 					/>
 				}
 			>
-				<Icon data-icon="inline-start" className="shrink-0" {...(glyph ? { color: glyph } : {})} />
-				<span className="min-w-0 flex-1 truncate text-left">{triggerLabel}</span>
-				<ChevronDownIcon
-					data-icon="inline-end"
-					className="text-muted-foreground group-hover/button:text-foreground group-aria-expanded/button:text-foreground -mr-px shrink-0"
-				/>
+				<FolderSearchIcon aria-hidden />
 			</WorkspacePickerTrigger>
 			{active && unavailableFolders ? (
 				<Tooltip>

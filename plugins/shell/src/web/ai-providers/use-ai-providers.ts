@@ -9,6 +9,8 @@ import {
 	type ModelsState,
 } from "@kilo-desktop/plugin-core/contracts";
 
+import { useTermsAcceptance } from "../account/use-terms-acceptance";
+
 type ModelsMethods = DomainObjectMethods<typeof Models>;
 
 const ignore = () => undefined;
@@ -58,6 +60,7 @@ async function settle(
  */
 export function useAiProviders() {
 	const models = useDomainObject(Models);
+	const terms = useTermsAcceptance();
 	const os = useDomainObject(KernelOs);
 	const clipboard = useDomainObject(KernelClipboard);
 	const aiProviders = useDomainObjectState(Models, selectAiProviders);
@@ -94,10 +97,17 @@ export function useAiProviders() {
 	// The request runs once (`requested`), and `reload` only sets state while mounted.
 	// react-doctor-disable-next-line react-doctor/no-set-state-after-await-in-effect
 	useEffect(() => {
-		if (!models || ready || requested.current) return;
+		if (!models || terms.pending || ready || requested.current) return;
 		requested.current = true;
 		void reload();
-	}, [models, ready, reload]);
+	}, [models, terms.pending, ready, reload]);
+
+	// This runs only from a validated connection submission, never from opening the picker.
+	const confirmTerms = async () => {
+		if (terms.pending && !(await terms.accept())) {
+			throw new Error("Could not save your acceptance. Try again.");
+		}
+	};
 
 	const run = async (
 		operation: Operation,
@@ -169,8 +179,9 @@ export function useAiProviders() {
 		available: models !== null,
 		aiProviders: aiProviders ?? {},
 		ready,
-		loading: !ready && (loading || errors.load === undefined),
-		loadFailed: !ready && errors.load !== undefined,
+		termsPending: terms.pending === true,
+		loading: !terms.pending && !ready && (loading || errors.load === undefined),
+		loadFailed: !terms.pending && !ready && errors.load !== undefined,
 		pending: running > 0,
 		/** The latest failure the page shows, newest kind first. */
 		error: errors.connect ?? errors.disconnect ?? errors.save ?? errors.load ?? null,
@@ -193,7 +204,10 @@ export function useAiProviders() {
 		disconnect: (aiProviderId: string) =>
 			run("disconnect", (methods) => methods.disconnectAiProvider({ aiProviderId })),
 		saveCustom: (provider: CustomAiProvider) =>
-			run("save", (methods) => methods.saveCustomAiProvider(provider)),
+			run("save", async (methods) => {
+				await confirmTerms();
+				await methods.saveCustomAiProvider(provider);
+			}),
 		readCustom,
 		presentEnv,
 		openExternal,

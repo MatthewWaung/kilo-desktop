@@ -8,11 +8,11 @@
 
 /* The frame's titlebar geometry, as in apps/web/src/globals.css. */
 :root {
-	--shell-titlebar-height: max(2.5rem, env(titlebar-area-height, 0px));
+	--shell-titlebar-height: env(titlebar-area-height, 2.5rem);
 	--window-controls-width: 0px;
 }
 
 @utility titlebar-row {
 	height: var(--shell-titlebar-height);
-	padding-top: calc(3rem - var(--shell-titlebar-height));
+	padding-top: max(0px, calc(env(titlebar-area-height, 3rem) - var(--shell-titlebar-height)));
 }

@@ -601,6 +601,19 @@ describe("kilo.git vcs copies", () => {
 		]).split("\n");
 	}
 
+	it("lists no copies for a plain workspace without logging a Git failure or initializing it", async () => {
+		const directory = createTempDir();
+		const errors: string[] = [];
+		const { vcs, addWorkspaceFolder } = await boot({
+			logger: { debug() {}, info() {}, warn() {}, error: (message) => errors.push(message) },
+		});
+		addWorkspaceFolder(directory);
+
+		await expect(vcs.copies(directory)).resolves.toBeNull();
+		expect(errors).toEqual([]);
+		expect(fs.existsSync(path.join(directory, ".git"))).toBe(false);
+	});
+
 	it("creates, lists, resolves and removes a managed worktree", async () => {
 		const repoDir = initRepo();
 		const { vcs, repository, addWorkspaceFolder } = await boot();

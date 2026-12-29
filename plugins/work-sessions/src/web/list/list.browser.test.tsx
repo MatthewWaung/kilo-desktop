@@ -214,6 +214,87 @@ describe("session list", () => {
 		await expect.element(page.getByTestId("workbench-launcher")).toBeVisible();
 	});
 
+	it("shows all workspace folders under a single disclosure without changing the focused workspace", async () => {
+		const { window } = await renderWorkSessions({
+			workspaces: [workspace("w-default", "默认"), workspace("w-docs", "Docs")],
+			activeWorkspaceId: "w-default",
+		});
+
+		const toggle = list().getByRole("button", { name: "All workspaces", exact: true });
+		const directory = list().getByTestId("session-list-workspace-directory");
+		await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+		await expect
+			.element(directory.getByRole("button", { name: "默认", exact: true }))
+			.toBeVisible();
+		await expect
+			.element(directory.getByRole("button", { name: "Docs", exact: true }))
+			.toBeVisible();
+
+		await toggle.click();
+		await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+		await expect.element(directory.getByText("默认", { exact: true })).not.toBeInTheDocument();
+		await expect.element(directory.getByText("Docs", { exact: true })).not.toBeInTheDocument();
+		expect(window().getState().focus).toBe("w-default");
+
+		await toggle.click();
+		await directory.getByRole("button", { name: "Docs", exact: true }).click();
+		await vi.waitFor(() => expect(window().getState().focus).toBe("w-docs"));
+		await expect.element(directory.getByText("默认", { exact: true })).toBeVisible();
+	});
+
+	it("collapses each workspace's own sessions or empty note without changing focus", async () => {
+		const { window } = await renderWorkSessions({
+			workspaces: [workspace("w-default", "默认"), workspace("w-docs", "Docs")],
+			workSessions: [workSession("a", { title: "Docs work", workspaceId: "w-docs" })],
+			activeWorkspaceId: "w-default",
+		});
+
+		const directory = list().getByTestId("session-list-workspace-directory");
+		const defaultContents = directory.getByRole("list", { name: "默认", exact: true });
+		const defaultToggle = directory.getByRole("button", { name: "Toggle 默认" });
+		const directoryToggle = list().getByRole("button", { name: "All workspaces", exact: true });
+		const emptyNote = defaultContents.getByText("No sessions in 默认");
+		await expect.element(emptyNote).toBeVisible();
+		const folderButton = directory.getByRole("button", { name: "默认", exact: true });
+		const title = folderButton.getByText("默认", { exact: true });
+		const bounds = (element: Element) => element.getBoundingClientRect();
+		expect(bounds(emptyNote.element()).left).toBeCloseTo(bounds(title.element()).left);
+		expect(bounds(directoryToggle.element()).right).toBeCloseTo(
+			bounds(defaultToggle.element()).right,
+		);
+		expect(bounds(defaultToggle.element()).right).toBeGreaterThan(
+			bounds(folderButton.element()).right,
+		);
+		const folderRow = folderButton.element().parentElement;
+		expect(folderRow?.contains(defaultToggle.element())).toBe(true);
+		expect(folderRow && getComputedStyle(folderRow).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+		await defaultToggle.click();
+		await expect.element(defaultToggle).toHaveAttribute("aria-expanded", "false");
+		await expect.element(defaultContents).not.toBeInTheDocument();
+		await expect
+			.element(directory.getByRole("button", { name: "Docs", exact: true }))
+			.toBeVisible();
+		expect(window().getState().focus).toBe("w-default");
+
+		await defaultToggle.click();
+		await expect.element(defaultContents.getByText("No sessions in 默认")).toBeVisible();
+		await directory.getByRole("button", { name: "Docs", exact: true }).click();
+		await vi.waitFor(() => expect(window().getState().focus).toBe("w-docs"));
+		const docsContents = directory.getByRole("list", { name: "Docs", exact: true });
+		await expect.element(docsContents.getByText("Docs work", { exact: true })).toBeVisible();
+		const docsToggle = directory.getByRole("button", { name: "Toggle Docs" });
+		await docsToggle.click();
+		await expect.element(row("Docs work")).not.toBeInTheDocument();
+		expect(window().getState().focus).toBe("w-docs");
+
+		await directoryToggle.click();
+		await directoryToggle.click();
+		await expect.element(docsToggle).toHaveAttribute("aria-expanded", "false");
+		await expect.element(defaultToggle).toHaveAttribute("aria-expanded", "true");
+		await docsToggle.click();
+		await expect.element(docsContents.getByText("Docs work", { exact: true })).toBeVisible();
+	});
+
 	it("groups by workspace, filters to one, and starts a session in a workspace from its shelf", async () => {
 		const { workspaces, window } = await renderWorkSessions({
 			workSessions: [
@@ -231,7 +312,16 @@ describe("session list", () => {
 		await page.getByRole("menuitem", { name: /^Grouping/ }).click();
 		await page.getByRole("menuitemradio", { name: "Workspace" }).click();
 		await userEvent.keyboard("{Escape}{Escape}");
-		await expect.element(list().getByTestId("session-list-workspace-empty-w-new")).toBeVisible();
+		const directory = list().getByTestId("session-list-workspace-directory");
+		const toggle = list().getByTestId("session-list-all-workspaces-toggle");
+		await expect.element(directory.getByTestId("session-list-workspace-empty-w-new")).toBeVisible();
+		await expect.element(row("App work")).toBeVisible();
+		await toggle.click();
+		await expect.element(directory.getByText("New", { exact: true })).not.toBeInTheDocument();
+		await expect.element(row("App work")).not.toBeInTheDocument();
+		await toggle.click();
+		await expect.element(directory.getByTestId("session-list-workspace-empty-w-new")).toBeVisible();
+		await expect.element(row("App work")).toBeVisible();
 
 		await list().getByTestId("session-list-workspace-filter").click();
 		await page.getByRole("option", { name: /Docs/ }).click();
@@ -247,7 +337,7 @@ describe("session list", () => {
 		await expect.element(page.getByTestId("workbench-launcher")).toBeVisible();
 	});
 
-	it("edits, deletes and adds workspaces through the workspace commands", async () => {
+	it("edits and deletes workspaces through the workspace commands", async () => {
 		await renderWorkSessions({
 			workspaces: [workspace("w-app", "App")],
 			localStorage: {
@@ -268,15 +358,33 @@ describe("session list", () => {
 		await page.getByRole("menuitem", { name: "Delete" }).click();
 		await expect.element(page.getByRole("heading", { name: "Delete App?" })).toBeVisible();
 		await page.getByRole("button", { name: "Cancel" }).click();
+	});
 
-		await list().getByTestId("session-list-workspace-filter").click();
-		await page.getByRole("option", { name: /New workspace/ }).click();
+	it("creates a workspace from the directory header even when the directory is collapsed", async () => {
+		await renderWorkSessions({
+			workspaces: [workspace("w-default", "默认")],
+			activeWorkspaceId: "w-default",
+			newFolderLocation: "/projects",
+			desktop: true,
+		});
+
+		const toggle = list().getByTestId("session-list-all-workspaces-toggle");
+		await toggle.click();
+		await list().getByRole("button", { name: "New workspace", exact: true }).click();
+		const create = page.getByTestId("workspace-create-dialog");
 		await expect
-			.element(
-				page
-					.getByTestId("workspace-create-dialog")
-					.getByRole("heading", { name: "New workspace", exact: true }),
-			)
+			.element(create.getByRole("heading", { name: "New workspace", exact: true }))
+			.toBeVisible();
+		await create.getByTestId("workspace-source-kilo.work-sessions/local-folder").click();
+		await create.getByRole("button", { name: "New folder" }).click();
+		await create.getByTestId("workspace-name").fill("My next project");
+		await create.getByRole("button", { name: "Create workspace" }).click();
+		await expect.element(create).not.toBeInTheDocument();
+		await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+
+		await toggle.click();
+		await expect
+			.element(list().getByTestId("session-list-workspace-directory").getByText("My next project"))
 			.toBeVisible();
 	});
 

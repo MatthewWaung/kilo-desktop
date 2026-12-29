@@ -1924,15 +1924,15 @@ export class GitService {
 	/**
 	 * In-workspace worktrees (main first, per git-client), for the draft
 	 * "Existing worktrees" submenu and branch-pick retargeting. `null`
-	 * means `workingDirectory` is not a regular repository — every other
-	 * failure propagates (git-client logs the detail via the adapted
-	 * logger). The workspace-folder resolution runs alongside the
-	 * `git worktree list` probe rather than being reused from the
-	 * containment guard: the two are independent lookups.
+	 * means `workingDirectory` is not a regular repository. Check this
+	 * before listing so plain workspaces do not log a Git failure; unexpected
+	 * listing failures still propagate.
 	 */
 	async worktrees(workingDirectory: string): Promise<GitWorktreeEntry[] | null> {
 		await this.#assertWithinWorkspaceFolders(workingDirectory);
 		try {
+			const type = await this.#client.repositoryType(workingDirectory);
+			if (type.kind !== "regular") return null;
 			const [entries, folderPaths] = await Promise.all([
 				this.#client.worktrees({ cwd: workingDirectory }),
 				this.#workspaces.folderPaths(),

@@ -47,7 +47,7 @@ plugins/          Bundled plugins, in layers: kernel → kilo.core → kilo.shel
 ├── pages/        @kilo-desktop/plugin-pages kilo.pages: Pages MCP tool-call rendering in chat — shows which Pages were read or updated, with external links to open them in the system browser
 ├── shell/        @kilo-desktop/plugin-shell kilo.shell: the window and everything the user sees of kilo.core
 ├── terminal/     @kilo-desktop/plugin-terminal kilo.terminal: terminal panes — interactive shells (node-pty) in a work session's folder, drawn in an embedded frame
-├── work-sessions/ @kilo-desktop/plugin-work-sessions kilo.work-sessions: workspace setup, work sessions and their panes (including automatic archiving), and everything the user sees of them
+├── work-sessions/ @kilo-desktop/plugin-work-sessions kilo.work-sessions: workspace organization, work sessions and their panes, and the surfaces that present them
 └── workspace-board/ @kilo-desktop/plugin-workspace-board kilo.workspace-board: the workspace board — work sessions organised into named columns, a detachable work sessions view of kilo.work-sessions
 ```
 

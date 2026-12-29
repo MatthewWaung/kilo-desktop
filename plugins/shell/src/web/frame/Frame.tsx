@@ -25,6 +25,7 @@ import {
 	useSidebar,
 } from "@kilo-desktop/ui/components/sidebar";
 import { Toaster } from "@kilo-desktop/ui/components/sonner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@kilo-desktop/ui/components/tooltip";
 
 import {
 	LeftSidebar,
@@ -82,18 +83,32 @@ function SidebarToggleBridge() {
 }
 
 function SettingsButton() {
+	const label = uiText("Settings", "设置");
 	return (
-		<Button
-			variant="ghost"
-			size="icon"
-			aria-label={uiText("Settings", "设置")}
-			className="text-muted-foreground shrink-0"
-			nativeButton={false}
-			render={<Link to="/settings" />}
-			data-qa-id="nav-settings"
-		>
-			<SettingsIcon />
-		</Button>
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<Button
+						variant="ghost"
+						size="icon"
+						aria-label={label}
+						className="text-muted-foreground shrink-0 hover:bg-transparent"
+						nativeButton={false}
+						render={<Link to="/settings" />}
+						data-qa-id="nav-settings"
+					/>
+				}
+			>
+				<SettingsIcon className="size-5" />
+			</TooltipTrigger>
+			<TooltipContent
+				side="top"
+				collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }}
+				data-qa-id="nav-settings-tooltip"
+			>
+				{label}
+			</TooltipContent>
+		</Tooltip>
 	);
 }
 
@@ -138,7 +153,7 @@ export function Frame({ children }: { readonly children: ReactNode }) {
 		<SidebarProvider
 			hoverReveal
 			keyboardShortcut={false}
-			className="app-shell-glass h-svh min-h-0"
+			className="app-shell-glass h-svh min-h-0 [--shell-top-gutter:--spacing(2)] has-[[data-shell-canvas]:not([hidden]_*)]:[--shell-top-gutter:--spacing(1)]"
 			style={style}
 		>
 			<SidebarToggleBridge />
@@ -152,7 +167,7 @@ export function Frame({ children }: { readonly children: ReactNode }) {
 			>
 				{/* Titlebar plus the pane gutter, so sidebar content starts level with the main pane. */}
 				<SidebarHeader
-					className="relative h-[calc(var(--shell-titlebar-height)+0.5rem)] shrink-0 p-0"
+					className="relative h-[calc(var(--shell-titlebar-height)+var(--shell-top-gutter))] shrink-0 p-0"
 					data-qa-id="sidebar-titlebar"
 				>
 					{/* Keep the drag surface clear of the fixed navigation toggle. */}

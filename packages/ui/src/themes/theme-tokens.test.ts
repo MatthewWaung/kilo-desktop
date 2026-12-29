@@ -53,7 +53,8 @@ describe("color scheme and window chrome", () => {
 
 	it("tints only the html element before first paint", () => {
 		const css = criticalThemeStyle();
-		expect(css).toContain('html[data-theme="dark"]{background:');
+		expect(css).toContain("html{background:var(--shell-glass-image,");
+		expect(css).toContain('html[data-theme="dark"]{background:var(--shell-glass-image,');
 		expect(css).toContain("body{background:transparent}");
 	});
 });

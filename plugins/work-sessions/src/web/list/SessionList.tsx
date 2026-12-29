@@ -19,6 +19,7 @@ import {
 	use,
 	useEffect,
 	useImperativeHandle,
+	useId,
 	useRef,
 	useState,
 	type FC,
@@ -141,11 +142,18 @@ import { SessionRowHoverCard, SessionRowHoverCardScope } from "./session-row-hov
 import { useContributedGroupings } from "./use-contributed-groupings";
 import { usePullRequestFacet } from "./use-pull-request-facet";
 import { useSessionListView } from "./use-session-list-view";
+import {
+	ALL_WORKSPACES,
+	AddWorkspaceButton,
+	WorkspaceDisclosure,
+	WorkspaceFolderHeader,
+} from "./WorkspaceDirectory";
+import { arrangeWorkspaceFolders, type WorkspaceFolderSection } from "./workspace-folder-sections";
 import { WorkspaceFilter } from "./WorkspaceFilter";
 
 /*
  * The session list (kilo.shell/left-sidebar): the New session and Search
- * entries, the workspace filter and view menu, then sessions grouped into
+ * entries, the workspace directory and view controls, then sessions grouped into
  * shelves — pinned, by status, workspace or day, and archived last. Rows are
  * virtualised; work sessions come from `work-sessions`, the window's focus and open
  * work session from `window`.
@@ -183,7 +191,6 @@ const workspaceHeaderActionsClassName =
 
 const SESSION_LIST_OVERSCAN = 10;
 const SESSION_ROW_ESTIMATE_PX = 30;
-const SESSION_SHELF_HEADER_PX = 30;
 const SESSION_SECTION_GAP_PX = 5;
 const DEFAULT_EXPANDED_SECTIONS: Readonly<Record<string, boolean>> = { archived: false };
 const NO_SESSIONS: readonly WorkSession[] = [];
@@ -239,14 +246,20 @@ const SessionListChromeContext = createContext<SessionListChrome>({
 	deleteSelection: () => undefined,
 });
 
-type VirtualSessionListEntry =
+type VirtualSessionListEntry = { folder?: WorkspaceFolderSection } & (
+	| {
+			kind: "workspace-folder";
+			folder: WorkspaceFolderSection;
+			key: string;
+			expanded: boolean;
+			spaceBefore: boolean;
+	  }
 	| {
 			kind: "header";
 			key: string;
 			sectionKey: string;
 			tone: SessionListSection["tone"];
 			label: string;
-			workspaceId: string | undefined;
 			expanded: boolean;
 			spaceBefore: boolean;
 	  }
@@ -263,7 +276,8 @@ type VirtualSessionListEntry =
 			qaId: string;
 			label: string;
 			spaceBefore: boolean;
-	  };
+	  }
+);
 
 /** Why a filtered list is empty, or null when no filter is active. */
 function filteredEmptyLabel(view: Pick<SessionListView, "status" | "pullRequest">): string | null {
@@ -289,14 +303,10 @@ function emptySectionLabel(view: Pick<SessionListView, "status" | "pullRequest">
 /** Why the whole list is empty, or null when there is nothing to explain. */
 function sessionListEmptyLabel(
 	view: Pick<SessionListView, "focus" | "status" | "pullRequest">,
-	workspaces: readonly { id: string; name: string }[],
 	grouping: SessionListContributedGrouping | undefined,
 ): string | null {
 	if (view.focus === UNSCOPED_WORKSPACE_FOCUS)
 		return uiText("No sessions outside a workspace", "暂无工作区外的会话");
-	const focusedWorkspace = workspaces.find((workspace) => workspace.id === view.focus);
-	if (focusedWorkspace)
-		return uiText(`No sessions in ${focusedWorkspace.name}`, `${focusedWorkspace.name} 中暂无会话`);
 	return (
 		filteredEmptyLabel(view) ??
 		(grouping ? uiText(`No sessions in ${grouping.title}`, `${grouping.title} 中暂无会话`) : null)
@@ -338,7 +348,6 @@ function flattenSessionListSections(
 				sectionKey: section.key,
 				tone: section.tone,
 				label: section.label,
-				workspaceId: section.workspaceId,
 				expanded: isExpanded,
 				spaceBefore: (firstEntry && options.spaceBeforeFirst) || hasHeader,
 			});
@@ -372,11 +381,8 @@ function flattenSessionListSections(
 	return entries;
 }
 
-interface SessionListShape {
-	readonly sections: readonly SessionListSection[];
-	readonly pinnedSections: readonly SessionListSection[];
-	readonly groupedSections: readonly SessionListSection[];
-	/** Keys of the shelves with a header, which can be collapsed. */
+interface SessionListShape extends ReturnType<typeof arrangeWorkspaceFolders> {
+	readonly hasSections: boolean;
 	readonly collapsibleKeys: readonly string[];
 }
 
@@ -406,11 +412,22 @@ function shapeSessionList(input: {
 		pullRequestBySessionId: input.pullRequests,
 		groupings: input.groupings,
 	});
-	return {
+	const folderLayout = arrangeWorkspaceFolders({
 		sections,
-		pinnedSections: sections.filter((section) => section.tone === "pinned"),
-		groupedSections: sections.filter((section) => section.tone !== "pinned"),
-		collapsibleKeys: sections.flatMap((section) => (section.label ? [section.key] : [])),
+		workspaces: input.workspaces,
+		activities: input.activities,
+		view: input.view,
+		groupingId: resolveSessionListGrouping(input.view, input.groupings),
+		filteredEmpty: filteredEmptyLabel(input.view),
+	});
+	return {
+		...folderLayout,
+		hasSections: sections.length > 0,
+		collapsibleKeys: [
+			...folderLayout.beforeDirectory.flatMap((section) => (section.label ? [section.key] : [])),
+			...folderLayout.folders.map((folder) => folder.key),
+			...folderLayout.afterDirectory.flatMap((section) => (section.label ? [section.key] : [])),
+		],
 	};
 }
 
@@ -439,6 +456,7 @@ function flattenSessionList(
 	shape: SessionListShape,
 	expanded: Readonly<Record<string, boolean>>,
 	view: SessionListView,
+	workspaceDirectoryOpen: boolean,
 ): {
 	readonly entries: readonly VirtualSessionListEntry[];
 	readonly rowOrder: readonly string[];
@@ -446,16 +464,49 @@ function flattenSessionList(
 	readonly visibleSessionIds: readonly string[];
 } {
 	const label = emptySectionLabel(view);
-	const entries = [
-		...flattenSessionListSections(shape.pinnedSections, expanded, {
-			spaceBeforeFirst: false,
+	const entries = flattenSessionListSections(shape.beforeDirectory, expanded, {
+		spaceBeforeFirst: false,
+		emptySectionLabel: label,
+	});
+	if (workspaceDirectoryOpen) {
+		for (const folder of shape.folders) {
+			const isExpanded = expanded[folder.key] !== false;
+			entries.push({
+				kind: "workspace-folder",
+				folder,
+				key: `header:${folder.key}`,
+				expanded: isExpanded,
+				spaceBefore: false,
+			});
+			if (!isExpanded) continue;
+			for (const row of folder.rows) {
+				entries.push({
+					kind: "row",
+					folder,
+					key: `row:${row.id}`,
+					row,
+					indented: true,
+					spaceBefore: false,
+				});
+			}
+			if (folder.note) {
+				entries.push({
+					kind: "empty-section",
+					folder,
+					key: `empty:${folder.key}`,
+					qaId: `session-list-workspace-empty-${folder.workspace.id}`,
+					label: folder.note,
+					spaceBefore: false,
+				});
+			}
+		}
+	}
+	entries.push(
+		...flattenSessionListSections(shape.afterDirectory, expanded, {
+			spaceBeforeFirst: entries.length > 0,
 			emptySectionLabel: label,
 		}),
-		...flattenSessionListSections(shape.groupedSections, expanded, {
-			spaceBeforeFirst: shape.pinnedSections.length > 0,
-			emptySectionLabel: label,
-		}),
-	];
+	);
 	return {
 		entries,
 		rowOrder: entries.flatMap((entry) => (entry.kind === "row" ? [entry.row.id] : [])),
@@ -481,8 +532,14 @@ function useSessionListRows(
 	shape: SessionListShape,
 	expanded: Readonly<Record<string, boolean>>,
 	view: SessionListView,
+	workspaceDirectoryOpen: boolean,
 ) {
-	const { entries, rowOrder, visibleSessionIds } = flattenSessionList(shape, expanded, view);
+	const { entries, rowOrder, visibleSessionIds } = flattenSessionList(
+		shape,
+		expanded,
+		view,
+		workspaceDirectoryOpen,
+	);
 	useEffect(() => visibleWorkSessions.set(visibleSessionIds), [visibleSessionIds]);
 	const shortcutHints = useShortcutHints("work-session", visibleSessionIds);
 	return { entries, rowOrder, shortcutHints };
@@ -534,6 +591,8 @@ function SessionListContent() {
 	const groupings = useContributedGroupings();
 	const groupingId = resolveSessionListGrouping(view, groupings);
 	const contributedGrouping = groupings.find((grouping) => grouping.id === groupingId);
+	const workspaceDirectoryId = useId();
+	const [workspaceDirectoryOpen, setWorkspaceDirectoryOpen] = useState(true);
 	const pullRequestFilterAvailable = pullRequests !== null;
 	const pullRequest = pullRequestFilterAvailable ? view.pullRequest : "all";
 	const resolvedView =
@@ -568,15 +627,24 @@ function SessionListContent() {
 		listRef.current?.scrollTo({ top: 0 });
 	}, [listScope]);
 
-	const { sections, collapsibleKeys } = shape;
+	const { collapsibleKeys } = shape;
 	const {
 		entries: virtualEntries,
 		rowOrder,
 		shortcutHints,
-	} = useSessionListRows(shape, expanded, resolvedView);
+	} = useSessionListRows(shape, expanded, resolvedView, workspaceDirectoryOpen);
 	const allCollapsed =
 		collapsibleKeys.length > 0 && collapsibleKeys.every((key) => expanded[key] === false);
-	const emptyLabel = sessionListEmptyLabel(resolvedView, workspaces, contributedGrouping);
+	const folderExplainsEmpty = shape.folders.some(({ note }) => note !== null);
+	const emptyLabel =
+		!shape.hasSections &&
+		(!folderExplainsEmpty || resolvedView.focus === UNSCOPED_WORKSPACE_FOCUS || contributedGrouping)
+			? sessionListEmptyLabel(resolvedView, contributedGrouping)
+			: null;
+	const toggleSection = (key: string, isExpanded: boolean) => {
+		if (key === "archived") writeSessionListArchivedExpanded(!isExpanded);
+		setExpanded((current) => ({ ...current, [key]: !isExpanded }));
+	};
 	const newSessionInWorkspace = (workspaceId: string) => {
 		workspaceSource.setActiveWorkspaceId(workspaceId);
 		void navigatorHandle?.methods.closeWorkSession(undefined);
@@ -696,6 +764,8 @@ function SessionListContent() {
 							data-qa-id="session-list-grouping-header"
 							className="hover:bg-sidebar-accent focus-within:bg-sidebar-accent has-[[data-popup-open]]:bg-sidebar-accent flex h-[30px] min-w-0 shrink-0 items-center gap-0.5 rounded-md pr-1"
 						>
+							<span className="min-w-0 flex-1 truncate pl-2 text-sm">{ALL_WORKSPACES}</span>
+							<AddWorkspaceButton />
 							<WorkspaceFilter
 								value={focus}
 								unscopedValue={UNSCOPED_WORKSPACE_FOCUS}
@@ -728,33 +798,56 @@ function SessionListContent() {
 								}}
 							/>
 							<NavigatorActions />
+							<WorkspaceDisclosure
+								label={ALL_WORKSPACES}
+								open={workspaceDirectoryOpen}
+								controls={workspaceDirectoryId}
+								qaId="session-list-all-workspaces-toggle"
+								onToggle={() => setWorkspaceDirectoryOpen((open) => !open)}
+							/>
 						</div>
 						<SessionRowHoverCardScope>
 							<SessionListViewport
 								handleRef={viewportRef}
 								listRef={listRef}
 								entries={virtualEntries}
+								workspaceDirectoryId={workspaceDirectoryId}
 								renderEntry={(entry) =>
-									entry.kind === "header" ? (
+									entry.kind === "workspace-folder" ? (
+										<WorkspaceFolderHeader
+											workspace={entry.folder.workspace}
+											focused={focus === entry.folder.workspace.id}
+											open={entry.expanded}
+											onSelect={() => updateView({ focus: entry.folder.workspace.id })}
+										>
+											<WorkspaceShelfActions
+												workspace={entry.folder.workspace}
+												onNewSessionInWorkspace={newSessionInWorkspace}
+											/>
+											<WorkspaceDisclosure
+												label={uiText(
+													`Toggle ${entry.folder.workspace.name}`,
+													`展开或收起 ${entry.folder.workspace.name}`,
+												)}
+												open={entry.expanded}
+												controls={workspaceFolderContentId(workspaceDirectoryId, entry.folder)}
+												qaId={`session-list-workspace-toggle-${entry.folder.workspace.id}`}
+												onToggle={() => toggleSection(entry.folder.key, entry.expanded)}
+											/>
+										</WorkspaceFolderHeader>
+									) : entry.kind === "header" ? (
 										<SessionShelfHeader
 											tone={entry.tone}
 											label={entry.label}
-											workspace={workspaces.find((workspace) => workspace.id === entry.workspaceId)}
-											onNewSessionInWorkspace={newSessionInWorkspace}
 											expanded={entry.expanded}
-											onToggle={() => {
-												const nextExpanded = !entry.expanded;
-												if (entry.sectionKey === "archived") {
-													writeSessionListArchivedExpanded(nextExpanded);
-												}
-												setExpanded((current) => ({
-													...current,
-													[entry.sectionKey]: nextExpanded,
-												}));
-											}}
+											onToggle={() => toggleSection(entry.sectionKey, entry.expanded)}
 										/>
 									) : entry.kind === "empty-section" ? (
-										<EmptySectionRow qaId={entry.qaId} label={entry.label} />
+										<EmptySectionRow
+											qaId={entry.qaId}
+											label={entry.label}
+											alignWithFolder={entry.folder !== undefined}
+										/>
 									) : (
 										<SessionRowSlot
 											session={sessionsById.get(entry.row.id)}
@@ -765,7 +858,7 @@ function SessionListContent() {
 								onKeyDown={onListKeyDown}
 								onClick={onListClick}
 							>
-								{emptyLabel && sections.length === 0 ? (
+								{emptyLabel ? (
 									<div
 										data-qa-id="session-list-empty"
 										className="text-muted-foreground px-2.5 py-4 text-sm"
@@ -1149,13 +1242,10 @@ const shelfHeaderTones = {
 const SessionShelfHeader: FC<{
 	tone: SessionListSection["tone"];
 	label: string;
-	workspace?: Workspace | undefined;
-	onNewSessionInWorkspace: (workspaceId: string) => void;
 	expanded: boolean;
 	onToggle: () => void;
-}> = ({ tone, label, workspace, onNewSessionInWorkspace, expanded, onToggle }) => {
+}> = ({ tone, label, expanded, onToggle }) => {
 	const classes = shelfHeaderTones[tone];
-	const glyph = workspaceGlyphColor(workspace?.color);
 	const WorkspaceFolderIcon = expanded ? FolderOpenIcon : FolderIcon;
 	const qaId =
 		tone === "workspace" ? "session-list-workspace-toggle" : `session-list-${tone}-toggle`;
@@ -1180,34 +1270,25 @@ const SessionShelfHeader: FC<{
 				)}
 			>
 				{tone === "workspace" ? (
-					<WorkspaceFolderIcon
-						aria-hidden
-						className="size-3.5 shrink-0"
-						{...(glyph ? { color: glyph } : {})}
-					/>
+					<WorkspaceFolderIcon aria-hidden className="size-3.5 shrink-0" />
 				) : tone === "archived" ? (
 					<ArchiveIcon aria-hidden className="size-3.5 shrink-0" />
 				) : tone === "pinned" ? (
 					<PinIcon aria-hidden className="size-3.5 shrink-0" />
 				) : null}
 				<span className={cn("min-w-0 truncate text-sm font-normal", classes.label)}>{label}</span>
-				{tone === "workspace" ? null : (
-					<ChevronDownIcon
-						aria-hidden
-						className={cn(
-							"size-3 opacity-0 transition-transform group-hover/shelf:opacity-100 group-focus-visible/shelf:opacity-100",
-							classes.chevron,
-							!expanded && "-rotate-90",
-						)}
-					/>
-				)}
-			</Button>
-			{tone === "workspace" && workspace ? (
-				<WorkspaceShelfActions
-					workspace={workspace}
-					onNewSessionInWorkspace={onNewSessionInWorkspace}
+				<ChevronDownIcon
+					aria-hidden
+					className={cn(
+						"size-3 shrink-0 transition-transform",
+						tone === "workspace"
+							? "ml-auto"
+							: "opacity-0 group-hover/shelf:opacity-100 group-focus-visible/shelf:opacity-100",
+						classes.chevron,
+						!expanded && "-rotate-90",
+					)}
 				/>
-			) : null}
+			</Button>
 		</div>
 	);
 };
@@ -1282,16 +1363,28 @@ const WorkspaceShelfActions: FC<{
 	);
 };
 
-/** Mirrors an indented row's glyph slot so the note lines up with session titles. */
-const EmptySectionRow: FC<{ qaId: string; label: string }> = ({ qaId, label }) => (
+// Folder notes align with the title: the margin matches the button border,
+// and the padding matches its left padding, 14px icon and gap.
+const EmptySectionRow: FC<{ qaId: string; label: string; alignWithFolder: boolean }> = ({
+	qaId,
+	label,
+	alignWithFolder,
+}) => (
 	<div
 		data-qa-id={qaId}
-		className="mx-px box-content flex h-5 min-w-0 items-center gap-1.5 py-1 pr-2.5 pl-2 select-none"
+		className={cn(
+			"mx-px box-content flex h-5 min-w-0 items-center gap-1.5 py-1 pr-2.5 select-none",
+			alignWithFolder ? "pl-7.5" : "pl-2",
+		)}
 	>
-		<span aria-hidden className="w-4 shrink-0" />
+		{alignWithFolder ? null : <span aria-hidden className="w-4 shrink-0" />}
 		<span className="text-muted-foreground/60 min-w-0 flex-1 truncate text-sm">{label}</span>
 	</div>
 );
+
+function workspaceFolderContentId(directoryId: string, { workspace }: WorkspaceFolderSection) {
+	return `${directoryId}-folder-${workspace.id}`;
+}
 
 interface SessionListViewportHandle {
 	readonly scrollToIndex: (index: number) => void;
@@ -1306,6 +1399,7 @@ function SessionListViewport({
 	handleRef,
 	listRef,
 	entries,
+	workspaceDirectoryId,
 	renderEntry,
 	onKeyDown,
 	onClick,
@@ -1314,6 +1408,7 @@ function SessionListViewport({
 	readonly handleRef: Ref<SessionListViewportHandle>;
 	readonly listRef: RefObject<HTMLDivElement | null>;
 	readonly entries: readonly VirtualSessionListEntry[];
+	readonly workspaceDirectoryId: string;
 	readonly renderEntry: (entry: VirtualSessionListEntry) => ReactNode;
 	readonly onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 	readonly onClick: (event: MouseEvent<HTMLDivElement>) => void;
@@ -1327,8 +1422,7 @@ function SessionListViewport({
 		getScrollElement: () => listRef.current,
 		estimateSize: (index) => {
 			const entry = entries[index];
-			const baseSize = entry?.kind === "header" ? SESSION_SHELF_HEADER_PX : SESSION_ROW_ESTIMATE_PX;
-			return baseSize + (entry?.spaceBefore ? SESSION_SECTION_GAP_PX : 0);
+			return SESSION_ROW_ESTIMATE_PX + (entry?.spaceBefore ? SESSION_SECTION_GAP_PX : 0);
 		},
 		getItemKey: (index) => entries[index]?.key ?? index,
 		overscan: SESSION_LIST_OVERSCAN,
@@ -1340,6 +1434,52 @@ function SessionListViewport({
 		[virtualizer],
 	);
 
+	const hasFolderEntries = entries.some((entry) => entry.kind === "workspace-folder");
+	const before: ReactNode[] = [];
+	const after: ReactNode[] = [];
+	const folders = new Map<string, RenderedWorkspaceFolder>();
+	// Use the same scroll coordinates for all measured rows, even when the
+	// virtual window starts inside a folder and its header is offscreen.
+	for (const item of virtualizer.getVirtualItems()) {
+		const entry = entries[item.index];
+		if (!entry) continue;
+		const position = { transform: `translateY(${item.start}px)` };
+		if (entry.kind === "workspace-folder") {
+			const folder = renderedFolder(folders, entry.folder);
+			folder.open = entry.expanded;
+			folder.header = (
+				<div
+					ref={virtualizer.measureElement}
+					data-index={item.index}
+					className="pointer-events-auto absolute top-0 left-0 w-full min-w-0 pl-4"
+					style={position}
+				>
+					{renderEntry(entry)}
+				</div>
+			);
+			continue;
+		}
+		const row = (
+			<li
+				key={entry.key}
+				ref={virtualizer.measureElement}
+				data-index={item.index}
+				aria-posinset={hasFolderEntries ? undefined : item.index + 1}
+				aria-setsize={hasFolderEntries ? undefined : entries.length}
+				className={cn(
+					"absolute top-0 left-0 w-full min-w-0 list-none",
+					entry.folder && "pointer-events-auto",
+					entry.folder && (entry.kind === "empty-section" ? "pl-4" : "pl-8"),
+				)}
+				style={position}
+			>
+				{renderEntry(entry)}
+			</li>
+		);
+		if (entry.folder) renderedFolder(folders, entry.folder).rows.push(row);
+		else (folders.size === 0 ? before : after).push(row);
+	}
+
 	return (
 		// The scroll container delegates key and click events for the focusable rows inside it; it is not a control itself.
 		// react-doctor-disable-next-line react-doctor/no-static-element-interactions
@@ -1350,37 +1490,60 @@ function SessionListViewport({
 			onClick={onClick}
 			className="scroll-fade no-scrollbar relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
 		>
-			{entries.length > 0 ? (
-				<ul
-					role="list"
-					className="relative w-full min-w-0"
-					style={{ height: virtualizer.getTotalSize() }}
-					data-qa-id="session-list-virtual-list"
-				>
-					{virtualizer.getVirtualItems().map((virtualItem) => {
-						const entry = entries[virtualItem.index];
-						if (!entry) return null;
-						return (
-							<li
-								key={entry.key}
-								ref={virtualizer.measureElement}
-								data-index={virtualItem.index}
-								aria-posinset={virtualItem.index + 1}
-								aria-setsize={entries.length}
-								className="absolute top-0 left-0 w-full min-w-0 list-none"
-								style={{ transform: `translateY(${virtualItem.start}px)` }}
-							>
-								{renderEntry(entry)}
+			<ul
+				role="list"
+				className="relative w-full min-w-0"
+				style={{ height: virtualizer.getTotalSize() }}
+				data-qa-id="session-list-virtual-list"
+			>
+				{before}
+				<li key="workspace-directory" hidden={folders.size === 0}>
+					<ul
+						id={workspaceDirectoryId}
+						role="list"
+						aria-label={ALL_WORKSPACES}
+						data-qa-id="session-list-workspace-directory"
+					>
+						{Array.from(folders.values(), ({ folder, open, header, rows }) => (
+							<li key={folder.key}>
+								{header}
+								<ul
+									id={workspaceFolderContentId(workspaceDirectoryId, folder)}
+									role="list"
+									aria-label={folder.workspace.name}
+									hidden={!open && rows.length === 0}
+								>
+									{rows}
+								</ul>
 							</li>
-						);
-					})}
-				</ul>
-			) : null}
+						))}
+					</ul>
+				</li>
+				{after}
+			</ul>
 			{children}
 			{/* Fills the rest of the list below the rows: a click there clears the selection. */}
 			<div aria-hidden data-qa-id="session-list-empty-area" className="min-h-8 flex-1" />
 		</div>
 	);
+}
+
+interface RenderedWorkspaceFolder {
+	readonly folder: WorkspaceFolderSection;
+	readonly rows: ReactNode[];
+	open: boolean;
+	header: ReactNode;
+}
+
+function renderedFolder(
+	folders: Map<string, RenderedWorkspaceFolder>,
+	folder: WorkspaceFolderSection,
+): RenderedWorkspaceFolder {
+	const existing = folders.get(folder.key);
+	if (existing) return existing;
+	const rendered = { folder, rows: [], open: false, header: null };
+	folders.set(folder.key, rendered);
+	return rendered;
 }
 
 function SessionRowSlot({

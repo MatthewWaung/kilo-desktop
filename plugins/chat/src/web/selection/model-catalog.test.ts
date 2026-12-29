@@ -5,7 +5,7 @@ import type { AiProvider, ModelInfo, ModelsState } from "@kilo-desktop/plugin-co
 import {
 	attachGatewayModelDetails,
 	buildCatalogFromModels,
-	buildMoreCupCatalog,
+	buildDesktopCatalog,
 	isKiloGatewayProvider,
 	modelRefToId,
 	parseModelId,
@@ -57,7 +57,7 @@ const ANTHROPIC = state(
 
 describe("model-catalog", () => {
 	it("offers only the three MoreCup models and defaults to GPT even with Kilo Auto available", () => {
-		const catalog = buildMoreCupCatalog(
+		const catalog = buildDesktopCatalog(
 			state(
 				[aiProvider("kilo", "Kilo Gateway"), aiProvider("morecup", "MoreCup AI")],
 				[

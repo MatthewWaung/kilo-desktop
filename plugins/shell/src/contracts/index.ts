@@ -15,6 +15,7 @@ export * from "./reading";
  */
 export const SHELL_PLUGIN_ID = "kilo.shell";
 export const MORECUP_SETUP_DIALOG = "kilo.shell/morecup";
+export const ADD_AI_PROVIDER_DIALOG = "kilo.shell/add-ai-provider";
 
 /** The flag that lets people switch between the stable and preview update tracks. */
 export const UPDATE_TRACK_SWITCHER_FLAG = "update-track-switcher";

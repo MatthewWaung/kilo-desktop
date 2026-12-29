@@ -69,7 +69,7 @@ describe("kilo.work-sessions in main", () => {
 				expect(get.get(domainObject), domainObject.id).not.toBeNull();
 			}
 			const state = get.get(Workspaces)!.getState();
-			expect(state.workspaces).toMatchObject([{ name: "默认" }]);
+			expect(state.workspaces).toMatchObject([{ name: "default" }]);
 			expect(state.activeId).toBe(state.workspaces[0]?.id);
 			expect(kernel.kernelSdk.context.get(HAS_WORKSPACES_KEY)).toBe(true);
 			expect(kernel.kernelSdk.context.get(HAS_VCS_KEY)).toBe(false);

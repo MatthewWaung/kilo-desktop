@@ -15,6 +15,8 @@ export interface PersistedWorkspaces extends Record<string, unknown> {
 	activeId: string | null;
 	/** First-run workspace setup was handled; a removed starter must not come back. */
 	defaultWorkspaceInitialized?: boolean;
+	/** The legacy starter name was handled; later user renames are left alone. */
+	defaultWorkspaceNameMigrated?: boolean;
 	/** Set once origin's workspaces have been read (or there were none to read). */
 	importedFromOrigin: boolean;
 	/** Set once an import by this release (or its check of an earlier one) read origin. */

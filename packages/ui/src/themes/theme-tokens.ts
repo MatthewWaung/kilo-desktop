@@ -123,8 +123,8 @@ export function windowBackgroundFor(
  */
 export function criticalThemeStyle(): string {
 	return [
-		`html{background:color-mix(in srgb,var(--sidebar,#f9fbfb) var(--shell-glass-opacity,${shellGlassOpacity.light}%),transparent)}`,
-		`html[data-theme="dark"]{background:color-mix(in srgb,var(--sidebar,${shellGlassDarkSurface}) var(--shell-glass-opacity,${shellGlassOpacity.dark}%),transparent)}`,
+		`html{background:var(--shell-glass-image,color-mix(in srgb,var(--sidebar,#f9fbfb) var(--shell-glass-opacity,${shellGlassOpacity.light}%),transparent))}`,
+		`html[data-theme="dark"]{background:var(--shell-glass-image,color-mix(in srgb,var(--sidebar,${shellGlassDarkSurface}) var(--shell-glass-opacity,${shellGlassOpacity.dark}%),transparent))}`,
 		"body{background:transparent}",
 	].join("");
 }
