@@ -19,6 +19,35 @@ afterEach(() => {
 });
 
 describe("auto mode", () => {
+	it("answers only requests in the selected chat and its descendants without changing older chats", async () => {
+		const storage = createMemoryStorage();
+		const { core, autoApprove } = await boot({
+			storage,
+			signedIn: true,
+			chats: [chat("ses_old"), chat("ses_new"), chat("ses_child", { parentId: "ses_new" })],
+		});
+		core.requests.set("ses_old", [request("per_old", "ses_old")]);
+		core.requests.set("ses_new", [
+			request("per_new", "ses_new"),
+			request("per_config", "ses_new", { metadata: { configProtected: true } }),
+		]);
+		core.requests.set("ses_child", [request("per_child", "ses_child")]);
+		core.setActivity("ses_old", { pendingPermissionIds: ["per_old"] });
+		core.setActivity("ses_new", { pendingPermissionIds: ["per_new", "per_config"] });
+		core.setActivity("ses_child", { pendingPermissionIds: ["per_child"] });
+		await autoApprove.methods.setMode({ chatId: "ses_new", mode: "auto" });
+		await vi.waitFor(() =>
+			expect(core.replies.map(({ permissionId }) => permissionId)).toEqual([
+				"per_new",
+				"per_child",
+			]),
+		);
+		const restarted = await boot({ storage });
+		expect(restarted.autoApprove.getState()).toMatchObject({
+			mode: "manual",
+			byChat: { ses_new: "auto" },
+		});
+	});
 	it("answers a request once, holding it back until windows have dropped it", async () => {
 		const { core, autoApprove } = await boot({ chats: [chat("ses_a")] });
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

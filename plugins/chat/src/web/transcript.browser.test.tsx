@@ -7,6 +7,7 @@ import type { ModelsState } from "@kilo-desktop/plugin-core/contracts";
 import { toast } from "@kilo-desktop/ui/components/sonner";
 
 import {
+	ChatPreferences,
 	chatPaneObject,
 	MarkdownExtension,
 	type ChatMarkdownContext,
@@ -416,7 +417,10 @@ describe("editing a prompt", () => {
 	};
 
 	it("offers the composer's agent and model pickers while editing", async () => {
-		await showChat(chatWith([reply("Read it.")]));
+		const host = await showChat(chatWith([reply("Read it.")]));
+		await host.host.main.kernelSdk.domainObjects
+			.get(ChatPreferences)!
+			.methods.setFixedAgent({ fixedAgent: null });
 		await startEditing();
 
 		const toolbar = editor().getByTestId("kilo-model-selector-trigger");
@@ -451,7 +455,10 @@ describe("editing a prompt", () => {
 	});
 
 	it("keeps editing while the editor's own pickers are open", async () => {
-		await showChat(chatWith([reply("Read it.")]));
+		const host = await showChat(chatWith([reply("Read it.")]));
+		await host.host.main.kernelSdk.domainObjects
+			.get(ChatPreferences)!
+			.methods.setFixedAgent({ fixedAgent: null });
 		await startEditing();
 		await expect.element(editorInput()).toHaveFocus();
 

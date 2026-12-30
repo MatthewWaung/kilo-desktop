@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { CircleAlertIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 
 import {
@@ -159,11 +159,13 @@ export function AiProviderList({
 		if (await settle(task)) setExpanded(aiProviderId, false);
 	};
 
-	const renderEditor = (provider: AiProvider, kind: EditorKind): ReactNode =>
+	const renderEditor = (provider: AiProvider, kind: EditorKind, open: boolean): ReactNode =>
 		kind === "custom" ? (
 			<CustomProviderEditor
 				provider={provider}
-				providers={providers}
+				open={open}
+				readCustom={providers.readCustom}
+				pending={providers.pending}
 				blockedIds={blockedIds}
 				error={editorError(provider.id)}
 				onCancel={() => setExpanded(provider.id, false)}
@@ -227,7 +229,11 @@ export function AiProviderList({
 														editor: {
 															open,
 															onOpenChange: (next: boolean) => setExpanded(provider.id, next),
-															content: open ? renderEditor(provider, kind) : null,
+															keepMounted: kind === "custom",
+															content:
+																open || kind === "custom"
+																	? renderEditor(provider, kind, open)
+																	: null,
 														},
 													}
 												: {})}
@@ -350,83 +356,122 @@ function ListShell({
 }
 
 type CustomProviderLoad =
-	| { readonly kind: "loading" }
 	| { readonly kind: "loaded"; readonly provider: CustomAiProvider }
 	| { readonly kind: "failed"; readonly message: string };
 
-/** A custom provider's inline editor, filled from kilo.core's saved copy (its key masked). */
-function CustomProviderEditor({
-	provider,
-	providers,
-	blockedIds,
-	error,
-	onCancel,
-	onSubmit,
-}: {
-	provider: AiProvider;
-	providers: AiProvidersModel;
+type CustomProviderEditorProps = {
+	pending: boolean;
 	blockedIds: readonly string[];
 	error: string | null;
 	onCancel(): void;
 	onSubmit(input: CustomAiProvider): Promise<void>;
+};
+
+/**
+ * Preload the saved configuration while its row is visible. A request belongs
+ * to one provider-list snapshot and is reused across disclosure changes and
+ * StrictMode effect replays. The form itself is mounted only while open.
+ */
+function CustomProviderEditor({
+	provider,
+	open,
+	readCustom,
+	...formProps
+}: CustomProviderEditorProps & {
+	provider: AiProvider;
+	open: boolean;
+	readCustom: AiProvidersModel["readCustom"];
 }) {
-	const [load, setLoad] = useState<CustomProviderLoad>({ kind: "loading" });
-	const { readCustom } = providers;
+	const [attempt, setAttempt] = useState(0);
+	const requestRef = useRef<{
+		provider: AiProvider;
+		attempt: number;
+		promise: Promise<CustomProviderLoad>;
+	} | null>(null);
+	const [snapshot, setSnapshot] = useState<{
+		provider: AiProvider;
+		attempt: number;
+		result: CustomProviderLoad;
+	} | null>(null);
+	const readConfig = useEffectEvent((id: string) => readCustom(id));
 
 	useEffect(() => {
-		let active = true;
-		readCustom(provider.id).then(
-			(saved) =>
-				active &&
-				setLoad(
+		let request = requestRef.current;
+		if (!request || request.provider !== provider || request.attempt !== attempt) {
+			const promise = readConfig(provider.id).then<CustomProviderLoad, CustomProviderLoad>(
+				(saved) =>
 					saved
 						? { kind: "loaded", provider: saved }
 						: { kind: "failed", message: `${provider.name} can't be edited here.` },
-				),
-			(reason: unknown) =>
-				active &&
-				setLoad({
+				(reason: unknown) => ({
 					kind: "failed",
 					message: reason instanceof Error ? reason.message : String(reason),
 				}),
-		);
+			);
+			request = { provider, attempt, promise };
+			requestRef.current = request;
+		}
+		let active = true;
+		void request.promise.then((result) => {
+			if (active) setSnapshot({ provider, attempt, result });
+		});
 		return () => {
 			active = false;
 		};
-	}, [readCustom, provider.id, provider.name]);
+	}, [provider, attempt]);
 
-	if (load.kind === "loading") {
-		return (
-			<div className="flex flex-col gap-3" data-qa-id="kilo-providers-custom-loading">
-				<Skeleton
-					role="status"
-					aria-label="Loading the provider"
-					className="h-8 w-full rounded-lg"
-				/>
-				<Skeleton className="h-8 w-full rounded-lg" />
-			</div>
-		);
+	const load =
+		snapshot?.provider === provider && snapshot.attempt === attempt ? snapshot.result : null;
+	return open ? (
+		<OpenCustomProviderEditor
+			load={load}
+			onRetry={() => setAttempt((current) => current + 1)}
+			{...formProps}
+		/>
+	) : null;
+}
+
+function OpenCustomProviderEditor({
+	load,
+	onRetry,
+	...formProps
+}: CustomProviderEditorProps & { load: CustomProviderLoad | null; onRetry(): void }) {
+	// A background refresh must not unmount the form and lose an active draft.
+	const [initialConfig, setInitialConfig] = useState<CustomAiProvider | null>(null);
+	const existing = initialConfig ?? (load?.kind === "loaded" ? load.provider : null);
+	if (existing) {
+		if (!initialConfig) setInitialConfig(existing);
+		return <CustomProviderForm layout="inline" existing={existing} {...formProps} />;
 	}
-	if (load.kind === "failed") {
+	if (load?.kind === "failed") {
 		return (
-			<div className="flex items-center justify-between gap-3">
+			<div className="flex flex-wrap items-center justify-between gap-3">
 				<FieldError>{load.message}</FieldError>
-				<Button type="button" variant="secondary" onClick={onCancel}>
-					Close
-				</Button>
+				<div className="flex items-center gap-2">
+					<Button type="button" variant="ghost" onClick={formProps.onCancel}>
+						{uiText("Close", "关闭")}
+					</Button>
+					<Button
+						type="button"
+						variant="secondary"
+						onClick={onRetry}
+						data-qa-id="kilo-providers-custom-retry"
+					>
+						{uiText("Try again", "重试")}
+					</Button>
+				</div>
 			</div>
 		);
 	}
 	return (
-		<CustomProviderForm
-			layout="inline"
-			existing={load.provider}
-			blockedIds={blockedIds}
-			pending={providers.pending}
-			error={error}
-			onCancel={onCancel}
-			onSubmit={onSubmit}
-		/>
+		<div className="flex flex-col gap-3" data-qa-id="kilo-providers-custom-loading">
+			<Skeleton
+				role="status"
+				aria-label={uiText("Loading the provider", "正在加载服务商配置")}
+				className="h-8 w-full rounded-lg"
+			/>
+			<Skeleton className="h-8 w-full rounded-lg" />
+		</div>
 	);
 }
 
@@ -564,7 +609,7 @@ function ProviderIdentity({ provider }: { provider: AiProvider }) {
 type ProviderEditor = {
 	open: boolean;
 	onOpenChange(open: boolean): void;
-	/** Rendered only while open so each expansion starts from the saved config. */
+	keepMounted: boolean;
 	content: ReactNode;
 };
 
@@ -618,7 +663,7 @@ function ConnectedProvider({
 					/>
 				</SummaryCard.Actions>
 			</SummaryCard.Row>
-			<CollapsibleContent>
+			<CollapsibleContent keepMounted={editor.keepMounted}>
 				<section
 					aria-label={`${provider.name} settings`}
 					className={cn(SUMMARY_CARD_DETAIL, "min-w-0")}

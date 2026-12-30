@@ -1,3 +1,6 @@
+import { useContext } from "react";
+import { Chats } from "@kilo-desktop/plugin-core/contracts";
+import { toast } from "@kilo-desktop/ui/components/sonner";
 import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { FastForwardIcon, HandIcon } from "lucide-react";
 
@@ -5,11 +8,13 @@ import { useDomainObject, useDomainObjectState } from "@kilo-desktop/kernel/web"
 
 import {
 	AutoApprove,
+	approvalModeForChat,
 	type ApprovalMode,
 	type ComposerActionImplementation,
 	type ComposerActionMenu,
 	type ComposerActionStateProps,
 } from "../../contracts";
+import { DraftApprovalContext } from "./draft-approval";
 
 const APPROVAL_MODES = [
 	{
@@ -26,25 +31,35 @@ const APPROVAL_MODES = [
 	},
 ] as const;
 
-const selectMode = (state: { mode: ApprovalMode }) => state.mode;
-
-/** The approval picker: whether permission requests are answered for the person. */
-function ApprovalMenu({ children }: ComposerActionStateProps<ComposerActionMenu>) {
+function ApprovalMenu({ children, context }: ComposerActionStateProps<ComposerActionMenu>) {
 	const autoApprove = useDomainObject(AutoApprove);
-	const mode = useDomainObjectState(AutoApprove, selectMode) ?? "manual";
+	const chats = useDomainObject(Chats);
+	const draft = useContext(DraftApprovalContext);
+	const chatId = context.chatId;
+	const mode =
+		useDomainObjectState(AutoApprove, (state) => {
+			if (!chatId) return draft?.mode ?? state.mode;
+			return approvalModeForChat(state, chatId, (id) => chats?.getState().chats[id]?.parentId);
+		}) ?? "manual";
 	const selected = APPROVAL_MODES.find((entry) => entry.id === mode) ?? APPROVAL_MODES[0];
 	return children({
 		label: selected.shortLabel,
 		icon: selected.icon,
 		ariaLabel: uiText(`Approval mode: ${selected.shortLabel}`, `批准模式：${selected.shortLabel}`),
-		disabled: !autoApprove,
+		disabled: !autoApprove || (!chatId && !draft),
 		value: mode,
 		align: "end",
 		items: APPROVAL_MODES.map(({ id, label, icon }) => ({ id, label, icon })),
-		select: (id) =>
-			void autoApprove?.methods
-				.setMode({ mode: id === "auto" ? "auto" : "manual" })
-				.catch(() => undefined),
+		select: (id) => {
+			const mode: ApprovalMode = id === "auto" ? "auto" : "manual";
+			if (!chatId) {
+				draft?.setMode(mode);
+				return;
+			}
+			void autoApprove?.methods.setMode({ mode, chatId }).catch(() => {
+				toast.error(uiText("Could not save approval mode", "无法保存批准模式"));
+			});
+		},
 	});
 }
 

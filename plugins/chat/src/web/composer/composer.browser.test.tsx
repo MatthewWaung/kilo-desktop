@@ -13,10 +13,12 @@ import {
 	EMPTY_WORK_SESSION_PANES,
 	WorkSessionsWindow,
 } from "@kilo-desktop/plugin-work-sessions/contracts";
+import { Navigation } from "@kilo-desktop/plugin-shell/contracts";
 import { testWebEntry } from "@kilo-desktop/plugin-work-sessions/testing";
 import { toast } from "@kilo-desktop/ui/components/sonner";
 
 import {
+	ChatPreferences,
 	AutoApprove,
 	Composer,
 	ComposerAction,
@@ -75,8 +77,36 @@ function promptBody(host: Awaited<ReturnType<typeof renderChat>>, chatId: string
 }
 
 describe("the composer's pickers", () => {
+	it("starts with Code fixed and does not cycle modes with Shift+Tab", async () => {
+		const host = await renderChat();
+		await expect.element(input()).toBeVisible();
+		await expect.element(page.getByTestId("kilo-agent-selector-trigger")).not.toBeInTheDocument();
+		await input().click();
+		await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+		await userEvent.fill(input(), "Work on this project");
+		await sendButton().click();
+		await expect.poll(() => promptBody(host, "ses_new_1")).toMatchObject({ agent: "code" });
+	});
+
+	it("sends the next message in the fixed mode chosen in Settings", async () => {
+		const host = await renderChat();
+		await host.host.renderer.kernelSdk.domainObjects
+			.get(Navigation)!
+			.methods.openSettings({ section: "kilo.chat/chat-modes" });
+		await page.getByTestId("chat-mode-setting").click();
+		await page.getByTestId("chat-mode-setting-plan").click();
+		await page.getByTestId("settings-close").click();
+		await expect.element(page.getByTestId("kilo-agent-selector-trigger")).not.toBeInTheDocument();
+		await userEvent.fill(input(), "Plan the work");
+		await sendButton().click();
+		await expect.poll(() => promptBody(host, "ses_new_1")).toMatchObject({ agent: "plan" });
+	});
+
 	it("sends with the picked agent and model, and remembers a draft's model for new chats", async () => {
 		const host = await renderChat();
+		await host.host.main.kernelSdk.domainObjects
+			.get(ChatPreferences)!
+			.methods.setFixedAgent({ fixedAgent: null });
 		const agent = page.getByTestId("kilo-agent-selector-trigger");
 		await expect.element(agent).toHaveTextContent("Code");
 
@@ -120,8 +150,17 @@ describe("the composer's pickers", () => {
 			.toContain("First line\\nsecond line");
 	});
 
-	it("cycles the agent with Shift+Tab", async () => {
-		await renderChat();
+	it("restores the picker and Shift+Tab when switching is enabled in Settings", async () => {
+		const host = await renderChat();
+		await host.host.renderer.kernelSdk.domainObjects
+			.get(Navigation)!
+			.methods.openSettings({ section: "kilo.chat/chat-modes" });
+		const setting = page.getByTestId("chat-mode-setting");
+		await expect.poll(() => setting.element().textContent).toContain("Fixed: Code");
+		await setting.click();
+		await page.getByTestId("chat-mode-setting-switch").click();
+		await expect.poll(() => setting.element().textContent).toContain("Switch in composer");
+		await page.getByTestId("settings-close").click();
 		const agent = page.getByTestId("kilo-agent-selector-trigger");
 		await expect.element(agent).toHaveTextContent("Code");
 
@@ -133,11 +172,14 @@ describe("the composer's pickers", () => {
 	it("shows the agent Kilo recorded for a chat the pane opens", async () => {
 		const server = new FakeKiloServer();
 		server.addChat({ id: "ses_a", directory: "/projects/app", title: "Chat", agent: "plan" });
-		await renderChat({
+		const host = await renderChat({
 			server,
 			pane: agentPane({ object: chatPaneObject("ses_a") }),
 			chats: [chatSummary("ses_a")],
 		});
+		await host.host.main.kernelSdk.domainObjects
+			.get(ChatPreferences)!
+			.methods.setFixedAgent({ fixedAgent: null });
 
 		await expect.element(page.getByTestId("kilo-agent-selector-trigger")).toHaveTextContent("Plan");
 	});
@@ -183,20 +225,41 @@ describe("the composer's pickers", () => {
 		expect(host.core.calls.refreshModels).toHaveBeenCalled();
 	});
 
-	it("switches the approval mode for every chat", async () => {
+	it("defaults a new chat to Auto without changing the approval mode of other chats", async () => {
 		const host = await renderChat();
-		await page.getByTestId("kilo-approval-selector-trigger").click();
-		await page.getByTestId("kilo-approval-selector-item-auto").click();
+		const approval = page.getByTestId("kilo-approval-selector-trigger");
+		await expect.element(approval).toHaveTextContent("Auto");
+		await userEvent.fill(input(), "Start a new chat");
+		await sendButton().click();
+		await expect.poll(() => promptBody(host, "ses_new_1")).toBeDefined();
+		await expect.element(approval).toHaveTextContent("Auto");
 
 		const autoApprove = host.host.main.kernelSdk.domainObjects.get(AutoApprove)!;
-		await expect.poll(() => autoApprove.getState().mode).toBe("auto");
+		expect(autoApprove.getState()).toMatchObject({ mode: "manual", byChat: { ses_new_1: "auto" } });
+		await approval.click();
+		await page.getByTestId("kilo-approval-selector-item-manual").click();
+		await expect.element(approval).toHaveTextContent("Manual");
+	});
+
+	it("carries a draft's Manual approval choice into its first send", async () => {
+		const host = await renderChat();
+		const approval = page.getByTestId("kilo-approval-selector-trigger");
+		await approval.click();
+		await page.getByTestId("kilo-approval-selector-item-manual").click();
+		await expect.element(approval).toHaveTextContent("Manual");
+		await userEvent.fill(input(), "Start with manual approvals");
+		await sendButton().click();
+		await expect.poll(() => promptBody(host, "ses_new_1")).toBeDefined();
+		expect(host.host.main.kernelSdk.domainObjects.get(AutoApprove)!.getState().byChat).toEqual({
+			ses_new_1: "manual",
+		});
 	});
 });
 
 describe("slash commands", () => {
 	it("runs a known /command through the chat's command call", async () => {
 		const host = await renderChat();
-		await expect.element(page.getByTestId("kilo-agent-selector-trigger")).toBeVisible();
+		await expect.element(input()).toBeVisible();
 
 		await userEvent.fill(input(), "/review the diff");
 		await sendButton().click();
@@ -214,7 +277,7 @@ describe("slash commands", () => {
 			{ name: "tidy", description: "Tidy imports", source: "skill", template: "", hints: [] },
 		];
 		await renderChat({ server });
-		await expect.element(page.getByTestId("kilo-agent-selector-trigger")).toBeVisible();
+		await expect.element(input()).toBeVisible();
 
 		await input().click();
 		await userEvent.keyboard("/");
@@ -271,7 +334,7 @@ describe("client slash commands", () => {
 		const server = new FakeKiloServer();
 		server.commandsGate = new Promise(() => undefined);
 		await renderChat({ server });
-		await expect.element(page.getByTestId("kilo-agent-selector-trigger")).toBeVisible();
+		await expect.element(input()).toBeVisible();
 
 		await input().click();
 		await userEvent.keyboard("/comp");
@@ -317,7 +380,7 @@ describe("client slash commands", () => {
 
 	it("explains instead of compacting a chat that hasn't started", async () => {
 		const host = await renderChat();
-		await expect.element(page.getByTestId("kilo-agent-selector-trigger")).toBeVisible();
+		await expect.element(input()).toBeVisible();
 		await input().click();
 		await userEvent.keyboard("/compact");
 		await userEvent.keyboard("{Enter}");

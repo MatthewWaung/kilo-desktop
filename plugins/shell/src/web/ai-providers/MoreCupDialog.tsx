@@ -54,7 +54,7 @@ export function MoreCupDialog({ close }: DialogProps) {
 
 	return (
 		<Dialog open onOpenChange={(open) => !open && !saving && close()}>
-			<DialogContent showCloseButton={!saving}>
+			<DialogContent className="sm:max-w-[500px]" showCloseButton={!saving}>
 				<DialogHeader>
 					<DialogTitle>连接 MoreCup AI</DialogTitle>
 					<DialogDescription>只需配置一次，之后就能直接选择模型开始聊天。</DialogDescription>

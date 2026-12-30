@@ -24,6 +24,7 @@ import {
 import {
 	AGENT_PANE_KIND,
 	AutoApprove,
+	approvalModeForChat,
 	autoAnswerPolicy,
 	ChatPanes,
 	paneChatId,
@@ -149,10 +150,20 @@ export function activateChatPanes(sdk: PluginSdk): void {
 			return promise;
 		}
 
+		function modeForChat(chatId: string) {
+			const { autoApprove, chats } = handles();
+			const summaries = chats?.getState().chats;
+			return approvalModeForChat(
+				autoApprove?.getState(),
+				chatId,
+				(id) => summaries?.[id]?.parentId,
+			);
+		}
+
 		const heldPermissions = createHeldPanePermissions({
-			autoAnswerPolicy: () =>
+			autoAnswerPolicy: (chatId) =>
 				autoAnswerPolicy({
-					mode: handles().autoApprove?.getState().mode,
+					mode: modeForChat(chatId),
 					signedIn: sdk.context.get(SIGNED_IN_KEY) === true,
 					hasSignInTools: signInTools().size > 0,
 				}),
@@ -164,7 +175,7 @@ export function activateChatPanes(sdk: PluginSdk): void {
 				const request = requests.find((item) => item.id === permissionId);
 				if (!request) return true;
 				return willAutoAnswerPermission(request.metadata, {
-					mode: handles().autoApprove?.getState().mode,
+					mode: modeForChat(chatId),
 					signedIn: sdk.context.get(SIGNED_IN_KEY) === true,
 					matchesSignInTool: Boolean(request.toolKey && signInTools().has(request.toolKey)),
 				});

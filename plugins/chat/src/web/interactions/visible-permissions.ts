@@ -3,14 +3,19 @@ import { useEffect, useState } from "react";
 
 import type { Contribution, DomainObjectState, PluginSdk } from "@kilo-desktop/kernel";
 import { useContextKey, useDomainObjectState } from "@kilo-desktop/kernel/web";
-import { SIGNED_IN_KEY, Tool, toolWireName } from "@kilo-desktop/plugin-core/contracts";
+import { Chats, SIGNED_IN_KEY, Tool, toolWireName } from "@kilo-desktop/plugin-core/contracts";
 import { useStableValue } from "@kilo-desktop/ui/hooks/use-stable";
 import {
 	PERMISSION_AUTO_ANSWER_TIMEOUT_MS,
 	PermissionAutoAnswer,
 } from "@kilo-desktop/plugin-work-sessions/contracts";
 
-import { AutoApprove, willAutoAnswerPermission, type ApprovalMode } from "../../contracts";
+import {
+	AutoApprove,
+	approvalModeForChat,
+	willAutoAnswerPermission,
+	type ApprovalMode,
+} from "../../contracts";
 import { useOptionalExtensions } from "../optional-extensions";
 
 const NOTHING_HELD: readonly string[] = [];
@@ -27,7 +32,8 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
 }
 
 const selectHolding = (state: DomainObjectState<typeof AutoApprove>) => state.holding;
-const selectMode = (state: DomainObjectState<typeof AutoApprove>) => state.mode;
+const selectApproval = (state: DomainObjectState<typeof AutoApprove>) => state;
+const selectChats = (state: DomainObjectState<typeof Chats>) => state.chats;
 
 export interface AutoAnswerRules {
 	readonly mode: ApprovalMode | undefined;
@@ -54,7 +60,11 @@ export function autoAnswers(
 export function implementPermissionAutoAnswer(sdk: PluginSdk): void {
 	sdk.extensions.implement(PermissionAutoAnswer, "auto-approve", (request) =>
 		autoAnswers(request, {
-			mode: sdk.domainObjects.get(AutoApprove)?.getState().mode,
+			mode: approvalModeForChat(
+				sdk.domainObjects.get(AutoApprove)?.getState(),
+				request.chatId,
+				(id) => sdk.domainObjects.get(Chats)?.getState().chats[id]?.parentId,
+			),
 			signedIn: sdk.context.get(SIGNED_IN_KEY) === true,
 			signInTools: signInToolNames(sdk.extensions.list(Tool)),
 		}),
@@ -74,6 +84,7 @@ export function hiddenPermissions(
 		readonly released: ReadonlySet<string>;
 		readonly now: number;
 		readonly rules: AutoAnswerRules;
+		readonly modeForChat?: (chatId: string) => ApprovalMode | undefined;
 	},
 ): OpenCodePermissionRequest[] {
 	const holding = new Set(state.holding);
@@ -82,7 +93,12 @@ export function hiddenPermissions(
 			holding.has(request.id) ||
 			(!state.released.has(request.id) &&
 				state.now - request.askedAt < PERMISSION_AUTO_ANSWER_TIMEOUT_MS &&
-				autoAnswers(request, state.rules)),
+				autoAnswers(
+					request,
+					state.modeForChat
+						? { ...state.rules, mode: state.modeForChat(request.sessionId) }
+						: state.rules,
+				)),
 	);
 }
 
@@ -114,7 +130,8 @@ export function useVisiblePermissionRequests(
 	pending: readonly OpenCodePermissionRequest[],
 ): readonly OpenCodePermissionRequest[] {
 	const holding = useDomainObjectState(AutoApprove, selectHolding) ?? NOTHING_HELD;
-	const mode = useDomainObjectState(AutoApprove, selectMode);
+	const approval = useDomainObjectState(AutoApprove, selectApproval);
+	const chats = useDomainObjectState(Chats, selectChats);
 	const signedIn = useContextKey(SIGNED_IN_KEY);
 	const tools = useOptionalExtensions(Tool);
 	const [held, setHeld] = useState(holding);
@@ -131,7 +148,8 @@ export function useVisiblePermissionRequests(
 		holding,
 		released,
 		now,
-		rules: { mode, signedIn, signInTools: signInToolNames(tools) },
+		rules: { mode: approval?.mode, signedIn, signInTools: signInToolNames(tools) },
+		modeForChat: (chatId) => approvalModeForChat(approval, chatId, (id) => chats?.[id]?.parentId),
 	});
 	const unreported = hidden.filter((request) => !holdingIds.has(request.id));
 	const nextRevealAt = unreported.length

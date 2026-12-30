@@ -99,7 +99,7 @@ function SettingsButton() {
 					/>
 				}
 			>
-				<SettingsIcon className="size-5" />
+				<SettingsIcon className="size-[18px]" />
 			</TooltipTrigger>
 			<TooltipContent
 				side="top"
@@ -197,11 +197,11 @@ export function Frame({ children }: { readonly children: ReactNode }) {
 						{notices.map((notice) => (
 							<RenderContribution key={notice.key} contribution={notice} />
 						))}
-						<div className="flex min-w-0 items-center">
+						<div className="flex min-w-0 items-center gap-1">
+							<SettingsButton />
 							<div className="flex min-w-0 flex-1 items-center">
 								<SidebarAccount />
 							</div>
-							<SettingsButton />
 						</div>
 					</section>
 				</SidebarFooter>

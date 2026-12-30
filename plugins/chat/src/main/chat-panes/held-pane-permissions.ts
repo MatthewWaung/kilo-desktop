@@ -4,7 +4,7 @@ import type { AutoAnswerPolicy } from "../../contracts";
 
 export interface HeldPanePermissionsOptions {
 	/** Which permission requests auto-approve will currently hold and answer. */
-	readonly autoAnswerPolicy: () => AutoAnswerPolicy;
+	readonly autoAnswerPolicy: (chatId: string) => AutoAnswerPolicy;
 	/** Permission ids `AutoApprove` is actively holding. */
 	readonly autoApproveHolding: () => readonly string[];
 	/** Reads the request to decide whether auto-approve will take it. */
@@ -23,6 +23,7 @@ export interface HeldPanePermissions {
 }
 
 interface HoldEntry {
+	readonly policy: AutoAnswerPolicy;
 	readonly timer: ReturnType<typeof setTimeout>;
 }
 
@@ -51,7 +52,6 @@ export function createHeldPanePermissions(
 	const held = new Map<string, HoldEntry>();
 	const shown = new Set<string>();
 	const seenAutoHolding = new Set<string>();
-	let previousPolicy: AutoAnswerPolicy = "off";
 	let disposed = false;
 
 	function dropHold(permissionId: string): void {
@@ -103,32 +103,21 @@ export function createHeldPanePermissions(
 			}
 		}
 
-		const policy = options.autoAnswerPolicy();
-		if (policy === "off") {
-			for (const id of [...held.keys()]) {
-				if (!autoHolding.has(id)) {
-					dropHold(id);
-					shown.add(id);
-				}
-			}
-		} else if (previousPolicy === "auto" && policy === "sign-in-only") {
-			// Eligibility narrowed from all non-exempt tools to sign-in tools only:
-			// drop local holds so each still-pending request is re-checked under the narrower policy.
-			for (const id of [...held.keys()]) {
-				if (!autoHolding.has(id)) dropHold(id);
-			}
-		}
-		previousPolicy = policy;
-
 		for (const [permissionId, chatId] of pending) {
-			if (autoHolding.has(permissionId) || shown.has(permissionId) || held.has(permissionId)) {
-				continue;
-			}
+			if (autoHolding.has(permissionId) || shown.has(permissionId)) continue;
+			const policy = options.autoAnswerPolicy(chatId);
+			const previous = held.get(permissionId);
 			if (policy === "off") {
+				dropHold(permissionId);
 				shown.add(permissionId);
 				continue;
 			}
+			if (previous) {
+				if (previous.policy !== "auto" || policy !== "sign-in-only") continue;
+				dropHold(permissionId);
+			}
 			const entry: HoldEntry = {
+				policy,
 				timer: setTimeout(() => reveal(permissionId, entry), options.revealAfterMs),
 			};
 			held.set(permissionId, entry);

@@ -3,6 +3,7 @@ import { definePlugin, type PluginEntry } from "@kilo-desktop/kernel";
 import { activateAgentTools } from "./agent-tools";
 import { activateAutoApprove } from "./auto-approve";
 import { activateChatPanes } from "./chat-panes";
+import { activateChatPreferences } from "./chat-preferences";
 import { activateDrafts } from "./drafts";
 import { activateHtmlRender, type HtmlRenderOptions } from "./html-render";
 import { activateMediaViewers } from "./media-viewers";
@@ -26,6 +27,7 @@ export function createChatMainEntry(options: ChatMainOptions = {}): PluginEntry 
 	return definePlugin({
 		register(sdk) {
 			activateAutoApprove(sdk);
+			activateChatPreferences(sdk);
 			activatePromptQueues(sdk);
 			activateDrafts(sdk);
 			activateHtmlRender(sdk, options);

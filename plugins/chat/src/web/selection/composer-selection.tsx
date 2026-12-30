@@ -9,6 +9,7 @@ import {
 	type GatewayModelDetails,
 	type ModelsState,
 } from "@kilo-desktop/plugin-core/contracts";
+import { ChatPreferences, DEFAULT_FIXED_AGENT } from "../../contracts";
 import { ComposerContextContext } from "../composer/composer-actions";
 import { useChatConnection, useChatSelections } from "../runtime/chat-connection";
 import type { PromptModelRef } from "../runtime/prompt-options";
@@ -151,7 +152,10 @@ export function ComposerSelectionProvider({
 	// react-doctor-disable-next-line react-doctor/no-derived-useState
 	const [startedAsDraft] = useState(draft);
 	const agentSelection = useAgentSelection(agentCatalog.data, chatId, chats);
-	const configuredAgent = findCatalogAgent(agentCatalog.data, agentSelection.agent);
+	const preferredAgent = useDomainObjectState(ChatPreferences, (state) => state.fixedAgent);
+	const fixedAgent = preferredAgent === undefined ? DEFAULT_FIXED_AGENT : preferredAgent;
+	const selectedAgent = fixedAgent ?? agentSelection.agent;
+	const configuredAgent = findCatalogAgent(agentCatalog.data, selectedAgent);
 	// Until the agent catalog loads, the selected agent alone still finds the
 	// chat's model, which is kept per agent.
 	const modelSelection = usePersistedModelSelection(
@@ -163,8 +167,8 @@ export function ComposerSelectionProvider({
 					...(configuredAgent.model ? { model: configuredAgent.model } : {}),
 					...(configuredAgent.variant ? { effort: configuredAgent.variant } : {}),
 				}
-			: agentSelection.agent
-				? { agent: agentSelection.agent }
+			: selectedAgent
+				? { agent: selectedAgent }
 				: undefined,
 		preferences,
 		remember,
@@ -189,7 +193,6 @@ export function ComposerSelectionProvider({
 		validatedModel ? modelRefToId(validatedModel) : undefined,
 		effort,
 	);
-	const selectedAgent = agentSelection.agent;
 	// A layout effect so the selection lands before the parent's passive
 	// effects (the first-prompt handover) and any event can send with it.
 	// The parent stores the selection in a ref, so reporting it re-renders nothing.
@@ -199,8 +202,9 @@ export function ComposerSelectionProvider({
 	}, [onSelection, selectedAgent, validatedModel, activeEffort]);
 
 	const agentValue = {
-		agent: agentSelection.agent,
+		agent: selectedAgent,
 		setAgent: agentSelection.setAgent,
+		isFixed: fixedAgent !== null,
 		catalog: agentCatalog.data as KiloAgentCatalog | undefined,
 		isCatalogPending: agentCatalog.isPending,
 		isCatalogError: agentCatalog.isError,

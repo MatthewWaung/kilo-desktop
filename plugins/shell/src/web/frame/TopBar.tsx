@@ -17,7 +17,7 @@ function SidebarToggle({ open }: { readonly open: boolean }) {
 				aria-label={uiText("Toggle navigation", "展开或收起侧边栏")}
 				aria-pressed={open}
 				data-qa-id="sidebar-nav-toggle"
-				className="[-webkit-app-region:no-drag]"
+				className="[-webkit-app-region:no-drag] [&_svg:not([class*='size-'])]:size-[16px]"
 			/>
 		</div>
 	);

@@ -1,6 +1,7 @@
 import type { PluginDefinitions } from "@kilo-desktop/kernel";
 
 import { AutoApprove } from "./auto-approve";
+import { ChatPreferences } from "./chat-preferences";
 import { ClientSlashCommand, Composer, ComposerAction, ComposerMention } from "./composer";
 import { Drafts } from "./drafts";
 import { HtmlPages } from "./html-pages";
@@ -14,6 +15,7 @@ import { MarkdownExtension, McpApp, ToolRenderer } from "./transcript";
 
 export * from "./agent-tools";
 export * from "./auto-approve";
+export * from "./chat-preferences";
 export * from "./commands";
 export * from "./composer";
 export * from "./drafts";
@@ -64,6 +66,7 @@ export const CHAT_DEFINITIONS: PluginDefinitions = {
 		Drafts,
 		PromptQueues,
 		AutoApprove,
+		ChatPreferences,
 		HtmlPages,
 		MediaViewers,
 		ChatPanes,

@@ -177,7 +177,7 @@ export function AddProviderDialog({
 						blockedIds={blockedIds}
 						pending={pending}
 						error={saveError}
-						{...(termsPending ? { stepIndicator: <ProviderTermsNotice action="save" /> } : {})}
+						footerNotice={termsPending ? <ProviderTermsNotice action="save" /> : undefined}
 						{...(!skipChooseStep ? { onBack: back } : {})}
 						onCancel={() => changeOpen(false)}
 						onSubmit={onSaveCustom}

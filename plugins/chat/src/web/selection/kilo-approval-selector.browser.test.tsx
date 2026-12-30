@@ -10,7 +10,7 @@ import { approvalAction } from "./kilo-approval-selector";
 
 const CONTEXT = {
 	workSessionId: "wses_1",
-	chatId: null,
+	chatId: "ses_1",
 	directory: null,
 	workspaceId: null,
 	workspaceFolders: [],
@@ -30,7 +30,7 @@ async function renderSelector(mode: "manual" | "auto") {
 		expect(host.renderer.sdkFor("kilo.chat").domainObjects.get(AutoApprove)).not.toBeNull(),
 	);
 	const autoApprove = host.renderer.sdkFor("kilo.chat").domainObjects.get(AutoApprove)!;
-	await autoApprove.methods.setMode({ mode });
+	await autoApprove.methods.setMode({ mode, chatId: CONTEXT.chatId });
 	return { screen: host.screen, autoApprove };
 }
 
@@ -46,7 +46,7 @@ describe("the approval selector", () => {
 			.toHaveTextContent("Manually approve");
 		await screen.getByTestId("kilo-approval-selector-item-auto").click();
 
-		await expect.poll(() => autoApprove.getState().mode).toBe("auto");
+		await expect.poll(() => autoApprove.getState().byChat[CONTEXT.chatId]).toBe("auto");
 		await expect.element(trigger).toHaveTextContent("Auto");
 		await expect
 			.element(screen.getByTestId("kilo-approval-selector-content"))
@@ -64,7 +64,7 @@ describe("the approval selector", () => {
 			.toHaveTextContent("Automatically approve");
 		await screen.getByTestId("kilo-approval-selector-item-manual").click();
 
-		await expect.poll(() => autoApprove.getState().mode).toBe("manual");
+		await expect.poll(() => autoApprove.getState().byChat[CONTEXT.chatId]).toBe("manual");
 	});
 
 	it("shows the full option labels instead of truncating them", async () => {

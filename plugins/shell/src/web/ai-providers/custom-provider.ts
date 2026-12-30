@@ -5,6 +5,7 @@ import {
 	type CustomAiProvider,
 	type CustomAiProviderApiFormat,
 } from "@kilo-desktop/plugin-core/contracts";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 
 /**
  * The custom AI provider form's model, its validation and its conversion to
@@ -15,16 +16,14 @@ import {
 
 export const DEFAULT_API_FORMAT: CustomAiProviderApiFormat = "openai-compatible";
 
-const API_FORMAT_LABELS: Readonly<Record<CustomAiProviderApiFormat, string>> = {
-	"openai-compatible": "OpenAI Compatible",
-	"openai-responses": "OpenAI Responses",
-	"anthropic-messages": "Anthropic Messages",
-};
-
-export const API_FORMAT_ITEMS = CUSTOM_AI_PROVIDER_API_FORMATS.map((value) => ({
-	value,
-	label: API_FORMAT_LABELS[value],
-}));
+export function getApiFormatItems() {
+	const labels: Record<CustomAiProviderApiFormat, string> = {
+		"openai-compatible": uiText("OpenAI Compatible", "兼容 OpenAI"),
+		"openai-responses": uiText("OpenAI Responses", "OpenAI Responses 接口"),
+		"anthropic-messages": uiText("Anthropic Messages", "Anthropic Messages 接口"),
+	};
+	return CUSTOM_AI_PROVIDER_API_FORMATS.map((value) => ({ value, label: labels[value] }));
+}
 
 export interface HeaderRow {
 	readonly rowID: string;
@@ -51,8 +50,6 @@ export interface CustomProviderFormState {
 	readonly headers: readonly HeaderRow[];
 	readonly models: readonly ModelRow[];
 }
-
-const INVALID_BASE_URL = "Base URL must start with http:// or https://";
 
 /** The first value seen twice (trimmed, optionally case-insensitively), or undefined. */
 export function findDuplicate(values: readonly string[], insensitive = false): string | undefined {
@@ -85,13 +82,15 @@ export function generateProviderID(name: string, blockedIds: readonly string[]):
 
 export function validateHeaders(headers: readonly HeaderRow[]): string | null {
 	if (headers.some((row) => !row.key.trim() || !row.value.trim())) {
-		return "Header name and value are both required";
+		return uiText("Header name and value are both required", "请填写请求头名称和值");
 	}
 	const duplicate = findDuplicate(
 		headers.map((row) => row.key),
 		true,
 	);
-	return duplicate ? `Header "${duplicate}" is duplicated` : null;
+	return duplicate
+		? uiText(`Header "${duplicate}" is duplicated`, `请求头「${duplicate}」重复`)
+		: null;
 }
 
 export function emptyForm(): CustomProviderFormState {
@@ -148,11 +147,20 @@ export function toCustomAiProvider(
 	input: { readonly aiProviderId: string; readonly apiKey: string | undefined },
 ): { value: CustomAiProvider } | { error: string } {
 	const name = form.name.trim();
-	if (!name) return { error: "Enter a provider name" };
+	if (!name) return { error: uiText("Enter a provider name", "请输入服务商名称") };
 	const baseUrl = form.baseURL.trim();
-	if (!isHttpUrl(baseUrl)) return { error: INVALID_BASE_URL };
+	if (!isHttpUrl(baseUrl)) {
+		return {
+			error: uiText(
+				"Base URL must start with http:// or https://",
+				"接口地址必须以 http:// 或 https:// 开头",
+			),
+		};
+	}
 	const models = form.models.filter((model) => model.id.trim());
-	if (models.length === 0) return { error: "At least one model is required" };
+	if (models.length === 0) {
+		return { error: uiText("At least one model is required", "请至少添加一个模型") };
+	}
 	const headers = Object.fromEntries(
 		form.headers
 			.map((row) => [row.key.trim(), row.value.trim()] as const)
@@ -176,6 +184,11 @@ export function toCustomAiProvider(
 	};
 	const parsed = customAiProviderSchema.safeParse(provider);
 	if (!parsed.success)
-		return { error: parsed.error.issues[0]?.message ?? "Invalid custom AI provider" };
+		return {
+			error: uiText(
+				parsed.error.issues[0]?.message ?? "Invalid custom AI provider",
+				"自定义服务商配置无效，请检查填写内容。",
+			),
+		};
 	return { value: provider };
 }

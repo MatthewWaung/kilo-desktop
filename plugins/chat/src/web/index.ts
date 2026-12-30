@@ -8,7 +8,8 @@ import {
 	WorkSessionStarter,
 } from "@kilo-desktop/plugin-work-sessions/contracts";
 
-import { Takeover } from "@kilo-desktop/plugin-shell/contracts";
+import { SettingsSection, Takeover } from "@kilo-desktop/plugin-shell/contracts";
+import { MessageSquareIcon } from "lucide-react";
 
 import {
 	ChatWindow,
@@ -37,6 +38,7 @@ import { activateChatReading } from "./reading/chat-reading";
 import { activateChatSaved } from "./saved/chat-saved";
 import { createFocusTakeover } from "./reading/reading-ui";
 import { ChatServices } from "./runtime/chat-services";
+import { ChatModeSettings } from "./selection/ChatModeSettings";
 import { createChatSessionStarter } from "./starter/ChatSessionStarter";
 import { createSubagentPane, SubagentIcon } from "./subagents/SubagentPane";
 import { BUILTIN_TOOL_RENDERERS } from "./tools/builtin-renderers";
@@ -75,6 +77,10 @@ export const chatWebEntry = definePlugin({
 		const reading = activateChatReading(sdk, windowDomainObjects);
 		reading.saved = activateChatSaved(sdk, reading);
 		sdk.extensions.implement(Takeover, "focus", createFocusTakeover(reading));
+		sdk.extensions.implement(SettingsSection, "chat-modes", {
+			component: ChatModeSettings,
+			icon: MessageSquareIcon,
+		});
 
 		sdk.extensions.implement(PaneKind, "agent", {
 			component: createAgentPane({ chat, focus, queries, reading }),

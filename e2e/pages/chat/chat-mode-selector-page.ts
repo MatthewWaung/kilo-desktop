@@ -15,6 +15,7 @@ import {
 	isElementVisible,
 	pressLocatorKeyboard,
 } from "@anaconda/playwright-utils";
+import type { AppShellPage } from "../shell/app-shell.js";
 import { getPage } from "@anaconda/playwright-utils/page-utils";
 
 import {
@@ -55,6 +56,17 @@ export class ChatModeSelectorPage {
 	private sessionIdsBeforeSend: readonly string[] = [];
 	private lastSentSession: ChatModeSession | undefined;
 	private lastWorkSessionId: string | undefined;
+
+	async setComposerSwitching(appShell: AppShellPage, enabled: boolean): Promise<void> {
+		await appShell.openSettingsIfClosed();
+		await click(getLocatorByTestId("settings-section-chat-modes"));
+		const setting = getLocatorByTestId("chat-mode-setting");
+		await click(setting);
+		await click(
+			getLocatorByTestId(enabled ? "chat-mode-setting-switch" : "chat-mode-setting-code"),
+		);
+		await appShell.leaveSettings();
+	}
 
 	async openModeSelector(): Promise<void> {
 		await this.openMenu();

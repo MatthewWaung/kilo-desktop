@@ -1,4 +1,6 @@
 import { useExtensions } from "@kilo-desktop/kernel/web";
+import { toast } from "@kilo-desktop/ui/components/sonner";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 
 import { AiProviderPanel, type DialogProps } from "../../contracts";
 import { AddProviderDialog } from "./AddProviderDialog";
@@ -16,8 +18,14 @@ export function AddAiProvider({
 }) {
 	const { popular, other } = groupAiProviders(providers.aiProviders, new Set(hiddenAiProviderIds));
 	// Mutation failures remain in the form so the user can retry without re-entering anything.
-	const submit = async (work: Promise<void>) => {
-		await work.then(close, () => undefined);
+	const submit = async (work: Promise<void>, onSuccess?: () => void) => {
+		await work.then(
+			() => {
+				close();
+				onSuccess?.();
+			},
+			() => undefined,
+		);
 	};
 
 	return (
@@ -47,7 +55,16 @@ export function AddAiProvider({
 			onCancelOAuth={(provider) => providers.cancelOAuth(provider.id)}
 			onOpenExternal={providers.openExternal}
 			onCopyText={providers.copyText}
-			onSaveCustom={(input) => submit(providers.saveCustom(input))}
+			onSaveCustom={(input) =>
+				submit(providers.saveCustom(input), () => {
+					toast.success(uiText("AI provider added", "已添加 AI 服务商"), {
+						description: uiText(
+							"You can select its models in chat.",
+							"现在可以在聊天中选择它的模型。",
+						),
+					});
+				})
+			}
 		/>
 	);
 }

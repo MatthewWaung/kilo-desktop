@@ -15,6 +15,7 @@ import { createPluginHost, type PluginHost } from "@kilo-desktop/kernel/testing/
 import coreManifest from "@kilo-desktop/plugin-core/plugin.json";
 import {
 	CORE_DEFINITIONS,
+	KiloAccount,
 	KiloTerms,
 	KILO_TERMS_VERSION,
 	Models,
@@ -28,6 +29,7 @@ import {
 import shellManifest from "../../../plugin.json";
 import { Navigation, SettingsSection, SHELL_DEFINITIONS } from "../../contracts";
 import { renderShell } from "../../testing";
+import { SIGNED_OUT } from "../account/test-harness";
 import { AiProviderList } from "./AiProviderList";
 
 const KILO: AiProvider = {
@@ -372,6 +374,30 @@ describe("MoreCup AI setup", () => {
 		return { core, accept, navigation: renderer.kernelSdk.domainObjects.get(Navigation)! };
 	}
 
+	it("shows the custom provider setup and validation in Simplified Chinese", async () => {
+		const root = document.documentElement;
+		const previous = root.lang;
+		root.lang = "zh-CN";
+		try {
+			const { navigation } = await renderFirstRun();
+			await navigation.methods.openSettings({ section: "kilo.shell/ai-providers" });
+			await page.getByRole("button", { name: "添加 AI 服务商" }).click();
+			const dialog = page.getByRole("dialog", { name: "添加自定义 AI 服务商" });
+			await expect.element(dialog.getByLabelText("服务商名称")).toBeVisible();
+			await expect.element(dialog.getByRole("link", { name: "Kilo 服务条款" })).toBeVisible();
+			const apiFormat = dialog.getByRole("combobox", { name: "API 格式" });
+			await expect.element(apiFormat.getByText("兼容 OpenAI", { exact: true })).toBeVisible();
+			await dialog.getByRole("button", { name: "高级设置", exact: false }).click();
+			await expect.element(dialog.getByLabelText("请求头名称")).toBeVisible();
+			await dialog.getByRole("button", { name: "添加 AI 服务商" }).click();
+			await expect.element(dialog.getByText("请输入服务商名称")).toBeVisible();
+			await dialog.getByRole("button", { name: "取消" }).click();
+			await expect.element(dialog).not.toBeInTheDocument();
+		} finally {
+			root.lang = previous;
+		}
+	});
+
 	it("opens provider settings before consent and records consent when saving a valid custom provider", async () => {
 		const { core, accept, navigation } = await renderFirstRun();
 		await navigation.methods.openSettings({ section: "kilo.shell/ai-providers" });
@@ -404,8 +430,90 @@ describe("MoreCup AI setup", () => {
 		await dialog.getByTestId("kilo-providers-model-id-input").fill("example-model");
 		await dialog.getByTestId("kilo-providers-custom-save").click();
 		await expect.element(page.getByTestId("kilo-providers-row-example-ai")).toBeVisible();
+		await expect.element(page.getByText("AI provider added", { exact: true })).toBeVisible();
+		await expect.element(page.getByText("You can select its models in chat.")).toBeVisible();
 		expect(accept).toHaveBeenCalledExactlyOnceWith(KILO_TERMS_VERSION);
 		expect(accept).toHaveBeenCalledBefore(core.methods.saveCustomAiProvider);
+	});
+
+	it("keeps Settings while replacing or hiding the Kilo sign-in for connected providers", async () => {
+		const core = fakeCore({ aiProviders: {} });
+		const signIn = vi.fn(async () => ({ signedIn: false }));
+		await renderShell([], {
+			desktop: true,
+			core(sdk) {
+				core.main.register?.(sdk);
+				sdk.context.set("termsAccepted", true);
+				sdk.domainObjects.provide(KiloAccount, () => ({
+					initialState: SIGNED_OUT,
+					methods: {
+						signIn,
+						reconnect: signIn,
+						confirmSignIn: vi.fn(),
+						cancelSignIn: vi.fn(),
+						selectOrganization: vi.fn(async () => ({ switched: true })),
+						cancelOrganizationSwitch: vi.fn(),
+						dismissOrganizationError: vi.fn(),
+						signOut: vi.fn(),
+						refresh: vi.fn(),
+					},
+				}));
+			},
+			beforeRender(main) {
+				main.kernelSdk.domainObjects.provide(KernelOs, () => ({
+					initialState: {},
+					methods: {
+						openExternal: ({ url }) => core.openExternal(url),
+						showItemInFolder: () => {},
+						showLogs: () => ({ revealed: true }),
+						logFilePath: () => "/logs/main.log",
+					},
+				}));
+			},
+		});
+
+		const controls = page.getByRole("region", { name: "User controls" });
+		const signInButton = controls.getByTestId("sidebar-kilo-login");
+		const usage = controls.getByRole("button", { name: "View quota and usage" });
+		const settingsButton = controls.getByRole("button", { name: "Settings" });
+		await expect.element(signInButton).toBeVisible();
+
+		core.setProviders({ vllm: VLLM });
+		await expect.element(signInButton).not.toBeInTheDocument();
+		await expect.element(usage).not.toBeInTheDocument();
+		await expect.element(settingsButton).toBeVisible();
+		await settingsButton.click();
+		await page.getByTestId("settings-section-account").click();
+		await expect
+			.element(page.getByTestId("account-page").getByRole("button", { name: "Sign in" }))
+			.toBeVisible();
+		await page.getByTestId("settings-close").click();
+
+		core.setProviders({
+			vllm: VLLM,
+			morecup: { ...catalog("morecup", "MoreCup AI", true), source: "custom" },
+		});
+		await expect.element(usage).toBeVisible();
+		await expect.element(signInButton).not.toBeInTheDocument();
+		const settings = settingsButton.element();
+		expect(settings.getBoundingClientRect().right).toBeLessThanOrEqual(
+			usage.element().getBoundingClientRect().left,
+		);
+		await usage.click();
+		await vi.waitFor(() =>
+			expect(core.openExternal).toHaveBeenCalledExactlyOnceWith(
+				"https://www.morecupai.com/dashboard",
+			),
+		);
+		expect(signIn).not.toHaveBeenCalled();
+
+		core.setProviders({ vllm: VLLM });
+		await expect.element(usage).not.toBeInTheDocument();
+		await expect.element(signInButton).not.toBeInTheDocument();
+
+		core.setProviders({});
+		await expect.element(signInButton).toBeVisible();
+		await expect.element(usage).not.toBeInTheDocument();
 	});
 
 	it("opens the invitation and saves the three presets only after explicit consent", async () => {
@@ -652,6 +760,23 @@ describe("AiProviderList", () => {
 		await expect.element(screen.getByTestId("kilo-providers-error")).not.toBeInTheDocument();
 	});
 
+	it("loads saved custom models before opening the editor", async () => {
+		const { screen, methods } = await renderList({
+			aiProviders: aiProviders([], [VLLM]),
+			saved: { vllm: SAVED_VLLM },
+			strict: true,
+		});
+		const editor = screen.getByTestId("kilo-providers-editor-vllm");
+		await vi.waitFor(() => expect(methods.customAiProvider).toHaveBeenCalled());
+		await expect.element(editor).not.toBeVisible();
+
+		await screen.getByTestId("kilo-providers-toggle-vllm").click();
+		await expect
+			.element(editor.getByTestId("kilo-providers-model-row-0"))
+			.toHaveTextContent("qwen");
+		expect(methods.customAiProvider).toHaveBeenCalledTimes(1);
+	});
+
 	it("edits a custom provider inline and collapses after saving", async () => {
 		const { screen, methods } = await renderList({
 			aiProviders: aiProviders([], [VLLM]),
@@ -687,6 +812,11 @@ describe("AiProviderList", () => {
 		await expect
 			.element(screen.getByTestId("kilo-providers-row-vllm"))
 			.toHaveAttribute("data-state", "summary");
+
+		await screen.getByTestId("kilo-providers-toggle-vllm").click();
+		await expect
+			.element(editor.getByTestId("kilo-providers-custom-url"))
+			.toHaveValue("http://127.0.0.1:9000/v1");
 	});
 
 	it("explains a custom provider it can't read back for editing", async () => {
@@ -701,16 +831,24 @@ describe("AiProviderList", () => {
 			.toHaveAttribute("data-state", "summary");
 	});
 
-	it("shows why a custom provider couldn't be read", async () => {
-		const { screen, failNext } = await renderList({
+	it("shows why a custom provider couldn't be read and lets the user retry", async () => {
+		const { screen, methods } = await renderList({
 			aiProviders: aiProviders([], [VLLM]),
 			saved: { vllm: SAVED_VLLM },
+			setup: (core) =>
+				core.failNext("customAiProvider", new KernelError("UNAVAILABLE", "Kilo isn't running.")),
 		});
-		failNext("customAiProvider", new KernelError("UNAVAILABLE", "Kilo isn't running."));
 
 		await screen.getByTestId("kilo-providers-toggle-vllm").click();
 
 		await expect.element(screen.getByText("Kilo isn't running.")).toBeVisible();
+		expect(methods.customAiProvider).toHaveBeenCalledTimes(1);
+
+		await screen.getByTestId("kilo-providers-custom-retry").click();
+		await expect
+			.element(screen.getByTestId("kilo-providers-model-row-0"))
+			.toHaveTextContent("qwen");
+		expect(methods.customAiProvider).toHaveBeenCalledTimes(2);
 	});
 
 	it("removes a custom provider's stored key on request", async () => {
@@ -751,6 +889,7 @@ describe("AiProviderList", () => {
 			)
 			.toHaveValue("Local vLLM");
 		expect(methods.saveCustomAiProvider).not.toHaveBeenCalled();
+		expect(methods.customAiProvider).toHaveBeenCalledTimes(1);
 	});
 
 	it("saves a custom provider after validation", async () => {

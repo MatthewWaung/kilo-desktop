@@ -29,6 +29,8 @@ import { useLatestRef } from "@kilo-desktop/ui/hooks/use-latest-ref";
 import { useStableValue } from "@kilo-desktop/ui/hooks/use-stable";
 
 import {
+	AutoApprove,
+	DEFAULT_NEW_CHAT_APPROVAL,
 	paneChatId,
 	CHAT_TELEMETRY_EVENTS,
 	type ComposerContext,
@@ -47,6 +49,7 @@ import type { PromptPart } from "./runtime/prompt-options";
 import { chatSystemPrompt, sessionFolders, type PromptFolder } from "../shared/system-prompt";
 import { useChatRuntime } from "./runtime/use-chat-runtime";
 import { ComposerSelectionProvider, type PromptSelection } from "./selection/composer-selection";
+import { DraftApprovalContext } from "./selection/draft-approval";
 import { prepareForPrompt, useModelSourcesRef } from "./selection/model-source";
 import {
 	ClientSlashSelectionProvider,
@@ -148,13 +151,16 @@ function AgentPane({
 	// workspace with the same folders keeps the composer context.
 	const workspaceFolders = useStableValue(context.folders, sameFolders);
 
-	const createChat = async (): Promise<CreatedChat> => {
+	const createChat = async (
+		initialize: (chatId: string) => Promise<void>,
+	): Promise<CreatedChat> => {
 		if (!workSessions) throw new Error("Kilo chats aren't available.");
 		const current = latest.current;
 		thread.startCreating();
 		let chat;
 		try {
 			chat = await workSessions.methods.createChat({ id: current.workSessionId });
+			await initialize(chat.id);
 		} catch (error) {
 			thread.stopCreating();
 			throw error;
@@ -364,7 +370,7 @@ export interface ChatThreadProps {
 	readonly focus: ComposerFocus;
 	readonly paneId: string;
 	readonly composer: ComposerContext;
-	readonly createChat: () => Promise<CreatedChat>;
+	readonly createChat: (initialize: (chatId: string) => Promise<void>) => Promise<CreatedChat>;
 	readonly directoryOf: (chatId: string) => string | null;
 	readonly getSystem: (chatId: string) => Promise<string | undefined>;
 	readonly onChatId: (chatId: string | undefined) => void;
@@ -395,6 +401,8 @@ export function ChatThread({
 	children,
 	...options
 }: ChatThreadProps) {
+	const autoApprove = useDomainObject(AutoApprove);
+	const [draftApproval, setDraftApproval] = useState(DEFAULT_NEW_CHAT_APPROVAL);
 	const selection = useRef<PromptSelection>({});
 	const commandNames = useRef<readonly string[]>([]);
 	const sources = useLatestRef<readonly MentionSource[]>(useMentionSources());
@@ -402,6 +410,10 @@ export function ChatThread({
 	const modelSources = useModelSourcesRef();
 	const runtime = useChatRuntime({
 		...options,
+		createChat: () =>
+			options.createChat(async (chatId) => {
+				await autoApprove?.methods.setMode({ chatId, mode: draftApproval });
+			}),
 		onCreateFailed: reportStartFailure,
 		getAgent: () => selection.current.agent,
 		getModel: () => selection.current.model,
@@ -425,39 +437,41 @@ export function ChatThread({
 	const getSelection = () => selection.current;
 	return (
 		<AssistantRuntimeProvider aui={aui} runtime={runtime}>
-			<ComposerContextProvider composer={composer}>
-				<ComposerSelectionProvider
-					draft={options.chatId === null}
-					onSelection={(next) => {
-						selection.current = next;
-					}}
-				>
-					<ClientSlashSelectionProvider getSelection={getSelection}>
-						<CommandNames
-							directory={composer.directory}
-							onNames={(names) => {
-								commandNames.current = names;
-							}}
-						/>
-						<ComposerRegistration
-							focus={focus}
-							workSessionId={composer.workSessionId}
-							paneId={paneId}
-							chatId={options.chatId}
-							focusRoot={focusRoot}
-						/>
-						<FollowPlanApproval />
-						<ThreadPaneOpeners>
-							<TranscriptProviders
+			<DraftApprovalContext.Provider value={{ mode: draftApproval, setMode: setDraftApproval }}>
+				<ComposerContextProvider composer={composer}>
+					<ComposerSelectionProvider
+						draft={options.chatId === null}
+						onSelection={(next) => {
+							selection.current = next;
+						}}
+					>
+						<ClientSlashSelectionProvider getSelection={getSelection}>
+							<CommandNames
+								directory={composer.directory}
+								onNames={(names) => {
+									commandNames.current = names;
+								}}
+							/>
+							<ComposerRegistration
+								focus={focus}
 								workSessionId={composer.workSessionId}
-								workspaceFolders={composer.workspaceFolders}
-							>
-								{children}
-							</TranscriptProviders>
-						</ThreadPaneOpeners>
-					</ClientSlashSelectionProvider>
-				</ComposerSelectionProvider>
-			</ComposerContextProvider>
+								paneId={paneId}
+								chatId={options.chatId}
+								focusRoot={focusRoot}
+							/>
+							<FollowPlanApproval />
+							<ThreadPaneOpeners>
+								<TranscriptProviders
+									workSessionId={composer.workSessionId}
+									workspaceFolders={composer.workspaceFolders}
+								>
+									{children}
+								</TranscriptProviders>
+							</ThreadPaneOpeners>
+						</ClientSlashSelectionProvider>
+					</ComposerSelectionProvider>
+				</ComposerContextProvider>
+			</DraftApprovalContext.Provider>
 		</AssistantRuntimeProvider>
 	);
 }

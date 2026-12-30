@@ -7,6 +7,10 @@ import { chatModeSelectorData } from "../../testdata/chat/mode-selector.js";
 
 const { modeLabels, defaultMode, selectedMode } = chatModeSelectorData;
 
+test.afterEach(async ({ appShellPage, chatModeSelectorPage }) => {
+	await chatModeSelectorPage.setComposerSwitching(appShellPage, false);
+});
+
 test("composer controls render, stay in view, and restore their values @packaged", async ({
 	appShellPage,
 	chatComposerPage,
@@ -19,6 +23,7 @@ test("composer controls render, stay in view, and restore their values @packaged
 	await appShellPage.openSettings();
 	await chatStubProviderPage.configureStubProvider();
 	await appShellPage.leaveSettings();
+	await chatModeSelectorPage.setComposerSwitching(appShellPage, true);
 	await chatComposerPage.openDraft();
 
 	await chatComposerPage.verifyAttachControl();

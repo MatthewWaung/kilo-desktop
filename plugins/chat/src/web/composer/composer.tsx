@@ -45,7 +45,8 @@ export const Composer: FC<{ isDraft: boolean }> = ({ isDraft }) => {
 	const aui = useAui();
 	const isComposerEmpty = useAuiState((s) => s.composer.isEmpty);
 	const hasMessageQueue = useAuiState((s) => s.thread.capabilities.queue);
-	const { agent, setAgent, catalog, isCatalogPending, isCatalogError } = useChatAgentSelection();
+	const { agent, setAgent, catalog, isFixed, isCatalogPending, isCatalogError } =
+		useChatAgentSelection();
 	const inputRef = useRef<HTMLDivElement>(null);
 	const inputHeight = useComposerDragResize(inputRef, !isDraft);
 	const plan = useApprovePlan();
@@ -73,6 +74,7 @@ export const Composer: FC<{ isDraft: boolean }> = ({ isDraft }) => {
 			!event.ctrlKey &&
 			!event.altKey &&
 			!event.nativeEvent.isComposing &&
+			!isFixed &&
 			!isCatalogError
 		) {
 			event.preventDefault();

@@ -7,6 +7,14 @@ import { chatModeSelectorData } from "../../testdata/chat/mode-selector.js";
  * created sessions. Browser tests cover in-memory reconciliation separately.
  */
 test.describe("Chat mode selector", () => {
+	test.beforeEach(async ({ appShellPage, chatModeSelectorPage }) => {
+		await appShellPage.verifyShellIsLoaded();
+		await chatModeSelectorPage.setComposerSwitching(appShellPage, true);
+	});
+
+	test.afterEach(async ({ appShellPage, chatModeSelectorPage }) => {
+		await chatModeSelectorPage.setComposerSwitching(appShellPage, false);
+	});
 	test("defaults to Code and lists the built-in modes in order @smoke", async ({
 		appShellPage,
 		chatComposerPage,

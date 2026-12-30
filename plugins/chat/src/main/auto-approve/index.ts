@@ -18,6 +18,7 @@ import { PERMISSION_AUTO_ANSWER_TIMEOUT_MS } from "@kilo-desktop/plugin-work-ses
 import {
 	AUTO_APPROVE_TOOL_APPROVAL_ID,
 	AutoApprove,
+	approvalModeForChat,
 	autoAnswerPolicy,
 	CHAT_PLUGIN_ID,
 	neverAutoReplied,
@@ -34,7 +35,10 @@ const SIGNED_IN_KEY = "kilo.core/signedIn";
  */
 interface PersistedMode extends Record<string, unknown> {
 	mode: ApprovalMode;
+	byChat?: Record<string, ApprovalMode>;
 }
+
+const savedModesSchema = AutoApprove.state.pick({ byChat: true }).shape.byChat;
 
 type ChatsHandle = DomainObjectHandle<typeof Chats>;
 
@@ -65,8 +69,8 @@ const DROP_RESOLVED_AFTER_MS = 1_000;
  *   predict it will answer, and holding the rest would hide prompts a person
  *   must answer.
  * - `generation` changes with the mode, so a drain stops when the mode does.
- * - The mode is app-wide, as origin's was, in kv (namespace `auto-approve`,
- *   unchanged since the previous kilo.chat).
+ * - New chats store their mode in kv, alongside the fallback for older chats.
+ *   Subagents without a choice use their parent's mode.
  * - kilo.chat's `kilo.core/tool-approval` contribution lets desktop tools
  *   proceed: it is asked once per tool when a chat is created, and the mode
  *   can change during the chat's life, so turning a tool into an ask or a
@@ -95,15 +99,17 @@ export function activateAutoApprove(sdk: PluginSdk): void {
 	let autoApproveCtx: DomainObjectContext<typeof AutoApprove> | undefined;
 	sdk.domainObjects.provide(AutoApprove, (ctx) => {
 		autoApproveCtx = ctx;
+		const mode: ApprovalMode = store.get("mode") === "auto" ? "auto" : "manual";
 		return {
 			initialState: {
-				mode: (store.get("mode") === "auto" ? "auto" : "manual") as ApprovalMode,
+				mode,
+				byChat: savedModesSchema.safeParse(store.get("byChat")).data ?? {},
 				holding: [],
 			},
 			methods: {
-				setMode: ({ mode }, caller) => {
+				setMode: ({ mode, chatId }, caller) => {
 					chatOrKernelOnly(caller);
-					setMode(mode);
+					setMode(mode, chatId);
 				},
 			},
 			start() {
@@ -144,11 +150,28 @@ export function activateAutoApprove(sdk: PluginSdk): void {
 
 	sdk.extensions.implement(ToolApproval, AUTO_APPROVE_TOOL_APPROVAL_ID, () => "proceed");
 
-	function setMode(mode: ApprovalMode): void {
+	function modeFor(chatId: string) {
+		return approvalModeForChat(
+			autoApproveCtx!.state,
+			chatId,
+			(id) => chats?.getState().chats[id]?.parentId,
+		);
+	}
+
+	function setMode(mode: ApprovalMode, chatId: string | undefined): void {
+		const state = autoApproveCtx!.state;
+		if (chatId) {
+			if (Object.hasOwn(state.byChat, chatId) && state.byChat[chatId] === mode) return;
+			const byChat = { ...state.byChat, [chatId]: mode };
+			store.set({ byChat });
+			autoApproveCtx!.setState({ ...state, byChat });
+			if (mode === "auto") void drain(generation, chatId);
+			return;
+		}
 		store.set({ mode });
-		if (mode === autoApproveCtx!.state.mode) return;
+		if (mode === state.mode) return;
 		generation += 1;
-		autoApproveCtx!.setState({ ...autoApproveCtx!.state, mode });
+		autoApproveCtx!.setState({ ...state, mode });
 		if (mode === "auto") void drain(generation);
 	}
 
@@ -210,7 +233,7 @@ export function activateAutoApprove(sdk: PluginSdk): void {
 	async function consider(chatId: string, permissionId: string): Promise<void> {
 		const handle = chats;
 		if (!handle) return;
-		const mode = autoApproveCtx!.state.mode;
+		const mode = modeFor(chatId);
 		const policy = autoAnswerPolicy({
 			mode,
 			signedIn: sdk.context.get(SIGNED_IN_KEY) === true,
@@ -221,8 +244,8 @@ export function activateAutoApprove(sdk: PluginSdk): void {
 		try {
 			const request = await requestOf(handle, chatId, permissionId);
 			// The mode changed while reading: what was decided for it no longer holds.
-			if (generation !== snapshot) return;
-			if (!request || neverAutoReplied(request.metadata)) return;
+			if (chats !== handle || generation !== snapshot || mode !== modeFor(chatId)) return;
+			if (!request || held.has(permissionId) || neverAutoReplied(request.metadata)) return;
 			const shouldHold = willAutoAnswerPermission(request.metadata, {
 				mode,
 				signedIn: sdk.context.get(SIGNED_IN_KEY) === true,
@@ -238,13 +261,31 @@ export function activateAutoApprove(sdk: PluginSdk): void {
 		}
 	}
 
-	async function drain(snapshot: number): Promise<void> {
+	async function drain(snapshot: number, scope?: string): Promise<void> {
 		const handle = chats;
-		if (!handle || autoApproveCtx!.state.mode !== "auto" || !handle.getState().ready) return;
-		for (const chat of Object.values(handle.getState().chats)) {
+		if (!handle || !handle.getState().ready) return;
+		const { chats: summaries } = handle.getState();
+		for (const chat of Object.values(summaries)) {
+			if (modeFor(chat.id) !== "auto") continue;
+			if (scope) {
+				let id: string | null | undefined = chat.id;
+				const seen = new Set<string>();
+				while (
+					id &&
+					id !== scope &&
+					!seen.has(id) &&
+					!Object.hasOwn(autoApproveCtx!.state.byChat, id)
+				) {
+					seen.add(id);
+					id = summaries[id]?.parentId;
+				}
+				if (id !== scope) continue;
+			}
 			for (const permissionId of chat.activity.pendingPermissionIds) {
-				if (generation !== snapshot) return;
-				// Serial on purpose: a mode change bumps `generation` and must stop the drain mid-way.
+				if (chats !== handle || generation !== snapshot || (scope && modeFor(scope) !== "auto"))
+					return;
+				if (modeFor(chat.id) !== "auto") break;
+				// Serial on purpose: switching back to Manual must stop answering pending requests.
 				// react-doctor-disable-next-line react-doctor/async-await-in-loop
 				await consider(chat.id, permissionId);
 			}

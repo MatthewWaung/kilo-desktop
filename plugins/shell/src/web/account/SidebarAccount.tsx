@@ -1,6 +1,8 @@
 import { CircleAlertIcon, LogInIcon, LogOutIcon, SettingsIcon, UserIcon } from "lucide-react";
 
-import { useContextKey, useDomainObject } from "@kilo-desktop/kernel/web";
+import { KernelOs } from "@kilo-desktop/kernel";
+import { useContextKey, useDomainObject, useDomainObjectState } from "@kilo-desktop/kernel/web";
+import { Models, MORECUP_PROVIDER, type ModelsState } from "@kilo-desktop/plugin-core/contracts";
 import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { Spinner } from "@kilo-desktop/ui/components/spinner";
 import { Avatar, AvatarFallback } from "@kilo-desktop/ui/components/avatar";
@@ -32,6 +34,14 @@ import {
 import { useKiloAccount } from "./use-kilo-account";
 import { useTermsAcceptance } from "./use-terms-acceptance";
 
+const MORECUP_DASHBOARD_URL = "https://www.morecupai.com/dashboard";
+const selectMoreCupConnected = (state: ModelsState) =>
+	state.aiProviders[MORECUP_PROVIDER.aiProviderId]?.connected === true;
+const selectCustomProviderConnected = (state: ModelsState) =>
+	Object.values(state.aiProviders).some(
+		(provider) => provider.connected && provider.source === "custom",
+	);
+
 /** Device sign-in statuses where the panel on the Account settings page owns the UI. */
 const ACTIVE_DEVICE_SIGN_IN: readonly DeviceSignInStatus[] = [
 	"initiating",
@@ -61,22 +71,43 @@ function AccountSkeleton() {
 
 /**
  * The account entry at the foot of the left sidebar, drawn by the frame.
- * Pending terms take precedence because the account server starts after acceptance.
- * Signed out: one-click Kilo device sign-in (device code shows on the Account
- * settings page; a failed attempt falls back to the Sign in button so retry
- * stays reachable). Signed in: compact avatar/name header with a Sign out item. A
- * failed profile load links to the Account settings page, which owns retry and
- * logout for that state. Shows a stable account-row skeleton while auth or
- * profile state is pending, and renders nothing when Kilo is unavailable.
+ * Connected MoreCup users get a dashboard shortcut instead of the Kilo account entry.
+ * Otherwise pending terms take precedence because the account server starts after acceptance.
+ * Hide the ordinary sign-in shortcut when a custom provider is connected, but
+ * leave Account settings, recovery actions, and signed-in accounts available.
+ * Otherwise offer one-click device sign-in. A failed profile load links to the
+ * Account settings page, which owns retry and logout for that state.
+ * Shows a stable account-row skeleton while auth or profile state is pending,
+ * and renders nothing when Kilo is unavailable.
  */
 export function SidebarAccount() {
 	const navigation = useDomainObject(Navigation);
+	const os = useDomainObject(KernelOs);
+	const moreCupConnected = useDomainObjectState(Models, selectMoreCupConnected);
+	const customProviderConnected = useDomainObjectState(Models, selectCustomProviderConnected);
 	const desktop = useContextKey("kernel/desktop");
 	const terms = useTermsAcceptance();
 	const auth = useKiloAccount();
 	const openSettings = (section?: string) =>
 		void navigation?.methods.openSettings(section ? { section } : {}).catch(() => undefined);
 	const openAccountSettings = () => openSettings(ACCOUNT_SETTINGS_SECTION);
+
+	if (moreCupConnected) {
+		return (
+			<Button
+				type="button"
+				variant="outline"
+				className="min-w-0 flex-1"
+				disabled={!os}
+				onClick={() =>
+					void os?.methods.openExternal({ url: MORECUP_DASHBOARD_URL }).catch(() => undefined)
+				}
+				data-qa-id="sidebar-morecup-usage"
+			>
+				<span className="truncate">{uiText("View quota and usage", "查看额度和用量")}</span>
+			</Button>
+		);
+	}
 
 	if (desktop && terms.pending) {
 		return (
@@ -118,6 +149,7 @@ export function SidebarAccount() {
 		const expired = auth.signInExpired;
 		const finishSignOut = fenced || expired;
 		const reconnect = auth.legacyAccount && !finishSignOut;
+		if (customProviderConnected && !finishSignOut && !reconnect) return null;
 		return (
 			<Button
 				type="button"

@@ -127,11 +127,14 @@ function ChatSessionStarter({
 	}, [focusRequest]);
 	const folders = workspaceFolders(workspaces, workspaceId);
 
-	const createChat = async (): Promise<CreatedChat> => {
+	const createChat = async (
+		initialize: (chatId: string) => Promise<void>,
+	): Promise<CreatedChat> => {
 		if (!workSessions || !chats) throw new Error("Kilo chats aren't available.");
 		const workSession = await latestStart.current();
 		try {
 			const chat = await workSessions.methods.createChat({ id: workSession.workSessionId });
+			await initialize(chat.id);
 			await panes?.methods.open({
 				workSessionId: workSession.workSessionId,
 				kind: AGENT_PANE_KIND,

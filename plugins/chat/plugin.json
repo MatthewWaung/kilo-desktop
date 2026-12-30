@@ -23,6 +23,7 @@
 		"kilo.work-sessions/opener": "optional",
 		"kilo.work-sessions/permission-auto-answer": "optional",
 		"kilo.shell/navigation": "optional",
+		"kilo.shell/settings-section": "optional",
 		"kilo.shell/notifications": "optional",
 		"kilo.shell/theme": "optional",
 		"kilo.shell/takeover": "optional",
@@ -69,6 +70,11 @@
 			"id": "auto-approve",
 			"home": "main",
 			"description": "Whether the agent's permission requests are answered automatically."
+		},
+		{
+			"id": "preferences",
+			"home": "main",
+			"description": "The fixed chat mode, or whether the composer lets users switch modes."
 		},
 		{
 			"id": "html-pages",
@@ -296,6 +302,14 @@
 					"keybinding": ["ArrowUp", "ArrowDown"],
 					"handledLocally": true,
 					"palette": false
+				}
+			],
+			"kilo.shell/settings-section": [
+				{
+					"id": "chat-modes",
+					"title": "Chat",
+					"category": "kilo.shell/ai",
+					"priority": 60
 				}
 			],
 			"kilo.chat/composer-action": [

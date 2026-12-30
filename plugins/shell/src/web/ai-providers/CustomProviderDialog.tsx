@@ -57,13 +57,15 @@ import type {
 	CustomAiProviderApiFormat,
 } from "@kilo-desktop/plugin-core/contracts";
 
+import { uiText } from "@kilo-desktop/ui/lib/locale";
+
 import { ApiKeyField } from "./ApiKeyField";
 import {
-	API_FORMAT_ITEMS,
 	emptyForm,
 	findDuplicate,
 	formFromCustomAiProvider,
 	generateProviderID,
+	getApiFormatItems,
 	toCustomAiProvider,
 	validateHeaders,
 	type CustomProviderFormState,
@@ -74,9 +76,9 @@ import {
 /** Same docs deep-link as Kilo VS Code / Cursor custom provider UI. */
 const CUSTOM_PROVIDER_DOCS_URL = "https://kilo.ai/docs/ai-providers#custom-provider";
 const MODEL_ROW_LAYOUT =
-	"grid min-w-0 grid-cols-[minmax(8rem,1fr)_5.5rem_5.5rem_3.5rem] items-center gap-2";
+	"grid min-w-0 grid-cols-[minmax(8rem,1fr)_5.5rem_5.5rem_4rem] items-center gap-2";
 const HEADER_ROW_LAYOUT =
-	"grid min-w-0 grid-cols-[minmax(8rem,1fr)_minmax(10rem,1.5fr)_3.5rem] items-center gap-2";
+	"grid min-w-0 grid-cols-[minmax(8rem,1fr)_minmax(10rem,1.5fr)_4rem] items-center gap-2";
 
 type CustomProviderFormProps = {
 	/** The saved provider being edited; null adds a new one. */
@@ -90,7 +92,7 @@ type CustomProviderFormProps = {
 	 * expanded settings row.
 	 */
 	layout?: "dialog" | "inline";
-	stepIndicator?: ReactNode;
+	footerNotice?: ReactNode;
 	onBack?: () => void;
 	onCancel(): void;
 	onSubmit(provider: CustomAiProvider): Promise<void>;
@@ -113,7 +115,7 @@ export function CustomProviderForm({
 	pending,
 	error,
 	layout = "dialog",
-	stepIndicator,
+	footerNotice,
 	onBack,
 	onCancel,
 	onSubmit,
@@ -132,6 +134,7 @@ export function CustomProviderForm({
 	};
 	const inline = layout === "inline";
 	const editing = existing !== null;
+	const apiFormatItems = getApiFormatItems();
 	const [form, setForm] = useState<CustomProviderFormState>(() =>
 		existing ? formFromCustomAiProvider(existing) : emptyForm(),
 	);
@@ -150,11 +153,11 @@ export function CustomProviderForm({
 	const addModel = () => {
 		const id = modelDraft.id.trim();
 		if (!id) {
-			setModelDraftError("Enter a model ID");
+			setModelDraftError(uiText("Enter a model ID", "请输入模型 ID"));
 			return;
 		}
 		if (form.models.some((model) => model.id === id)) {
-			setModelDraftError(`Model ID "${id}" is already added`);
+			setModelDraftError(uiText(`Model ID "${id}" is already added`, `模型 ID「${id}」已添加`));
 			return;
 		}
 		setForm((current) => ({
@@ -191,7 +194,9 @@ export function CustomProviderForm({
 		const models = [...form.models, ...pendingModel];
 		const model = findDuplicate(models.map((row) => row.id));
 		if (model) {
-			setModelDraftError(`Model ID "${model}" is already added`);
+			setModelDraftError(
+				uiText(`Model ID "${model}" is already added`, `模型 ID「${model}」已添加`),
+			);
 			return;
 		}
 		const pendingHeader =
@@ -244,24 +249,30 @@ export function CustomProviderForm({
 			href={CUSTOM_PROVIDER_DOCS_URL}
 			onOpen={(url) => void os?.methods.openExternal({ url }).catch(() => undefined)}
 		>
-			Setup guide
+			{uiText("Setup guide", "配置指南")}
 			<ExternalLinkIcon className="ml-1 inline size-3" />
 		</ExternalLink>
 	);
 
 	const cancelOrBack = onBack ? (
 		<Button type="button" variant="secondary" disabled={pending} onClick={onBack}>
-			Back
+			{uiText("Back", "返回")}
 		</Button>
 	) : (
 		<Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>
-			Cancel
+			{uiText("Cancel", "取消")}
 		</Button>
 	);
 	const submitButton = (
 		<Button type="submit" disabled={pending} data-qa-id="kilo-providers-custom-save">
 			{pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-			{pending ? (editing ? "Saving…" : "Adding…") : editing ? "Save changes" : "Add AI Provider"}
+			{pending
+				? editing
+					? uiText("Saving…", "正在保存…")
+					: uiText("Adding…", "正在添加…")
+				: editing
+					? uiText("Save changes", "保存更改")
+					: uiText("Add AI Provider", "添加 AI 服务商")}
 		</Button>
 	);
 
@@ -269,9 +280,17 @@ export function CustomProviderForm({
 		<form onSubmit={submit} className={inline ? "flex min-w-0 flex-col gap-5" : "contents"}>
 			{inline ? null : (
 				<DialogHeader className="px-4 pt-4 pr-12">
-					<DialogTitle>{editing ? "Edit custom provider" : "Add custom AI provider"}</DialogTitle>
+					<DialogTitle>
+						{editing
+							? uiText("Edit custom provider", "编辑自定义服务商")
+							: uiText("Add custom AI provider", "添加自定义 AI 服务商")}
+					</DialogTitle>
 					<DialogDescription>
-						Add an OpenAI- or Anthropic-compatible endpoint. {setupGuideLink}
+						{uiText(
+							"Add an OpenAI- or Anthropic-compatible endpoint. ",
+							"添加兼容 OpenAI 或 Anthropic 的接口。",
+						)}
+						{setupGuideLink}
 					</DialogDescription>
 				</DialogHeader>
 			)}
@@ -279,7 +298,7 @@ export function CustomProviderForm({
 				<FieldGroup className="gap-5">
 					<FieldGroup className="grid gap-4 sm:grid-cols-2">
 						<Field>
-							<FieldLabel htmlFor={ids.name}>Provider name</FieldLabel>
+							<FieldLabel htmlFor={ids.name}>{uiText("Provider name", "服务商名称")}</FieldLabel>
 							<Input
 								id={ids.name}
 								value={form.name}
@@ -291,9 +310,9 @@ export function CustomProviderForm({
 							/>
 						</Field>
 						<Field>
-							<FieldLabel htmlFor={ids.npm}>API format</FieldLabel>
+							<FieldLabel htmlFor={ids.npm}>{uiText("API format", "API 格式")}</FieldLabel>
 							<Select
-								items={API_FORMAT_ITEMS}
+								items={apiFormatItems}
 								value={form.apiFormat}
 								onValueChange={(value) => {
 									if (value == null) return;
@@ -309,14 +328,12 @@ export function CustomProviderForm({
 									data-qa-id="kilo-providers-custom-npm"
 								>
 									<SelectValue>
-										{(value) =>
-											API_FORMAT_ITEMS.find((item) => item.value === value)?.label ?? value
-										}
+										{(value) => apiFormatItems.find((item) => item.value === value)?.label ?? value}
 									</SelectValue>
 								</SelectTrigger>
 								<SelectContent>
 									<SelectGroup>
-										{API_FORMAT_ITEMS.map((item) => (
+										{apiFormatItems.map((item) => (
 											<SelectItem key={item.value} value={item.value}>
 												{item.label}
 											</SelectItem>
@@ -328,7 +345,7 @@ export function CustomProviderForm({
 					</FieldGroup>
 
 					<Field>
-						<FieldLabel htmlFor={ids.url}>Base URL</FieldLabel>
+						<FieldLabel htmlFor={ids.url}>{uiText("Base URL", "接口地址")}</FieldLabel>
 						<Input
 							id={ids.url}
 							value={form.baseURL}
@@ -342,19 +359,23 @@ export function CustomProviderForm({
 
 					<Field className="gap-2.5">
 						<div className="flex items-center justify-between gap-3">
-							<FieldLabel htmlFor={ids.key}>API key</FieldLabel>
+							<FieldLabel htmlFor={ids.key}>{uiText("API key", "API 密钥")}</FieldLabel>
 							<Badge variant={apiKeyRemovalPending ? "destructive" : "secondary"}>
 								{apiKeyRemovalPending
-									? "Removal pending"
+									? uiText("Removal pending", "待移除")
 									: editing && apiKeyChanged
-										? "New key"
-										: "Optional"}
+										? uiText("New key", "新密钥")
+										: uiText("Optional", "选填")}
 							</Badge>
 						</div>
 						<ApiKeyField
 							id={ids.key}
 							value={form.apiKey}
-							placeholder={editing ? "Enter a new API key" : "Enter an API key"}
+							placeholder={
+								editing
+									? uiText("Enter a new API key", "请输入新的 API 密钥")
+									: uiText("Enter an API key", "请输入 API 密钥")
+							}
 							qaId="kilo-providers-custom-key"
 							onChange={(value) => {
 								setApiKeyChanged(value.trim().length > 0);
@@ -364,10 +385,19 @@ export function CustomProviderForm({
 						<div className="flex items-center justify-between gap-3">
 							<FieldDescription className="min-w-0">
 								{apiKeyRemovalPending
-									? "Any stored key will be removed when you save."
+									? uiText(
+											"Any stored key will be removed when you save.",
+											"保存后将移除已存储的密钥。",
+										)
 									: editing
-										? "Leave blank to keep the current authentication settings."
-										: "Only needed when the endpoint requires authentication."}
+										? uiText(
+												"Leave blank to keep the current authentication settings.",
+												"留空可保留当前认证设置。",
+											)
+										: uiText(
+												"Only needed when the endpoint requires authentication.",
+												"仅在接口需要身份验证时填写。",
+											)}
 							</FieldDescription>
 							{editing ? (
 								<Button
@@ -390,7 +420,9 @@ export function CustomProviderForm({
 									) : (
 										<Trash2Icon data-icon="inline-start" />
 									)}
-									{apiKeyRemovalPending ? "Keep stored key" : "Remove stored key"}
+									{apiKeyRemovalPending
+										? uiText("Keep stored key", "保留已存储的密钥")
+										: uiText("Remove stored key", "移除已存储的密钥")}
 								</Button>
 							) : null}
 						</div>
@@ -401,24 +433,26 @@ export function CustomProviderForm({
 					<FieldSet className="gap-3">
 						<div className="flex flex-col gap-1">
 							<FieldLegend variant="label" className="mb-0">
-								Models
+								{uiText("Models", "模型")}
 							</FieldLegend>
-							<FieldDescription>Add each model ID exposed by this endpoint.</FieldDescription>
+							<FieldDescription>
+								{uiText("Add each model ID exposed by this endpoint.", "添加此接口提供的模型 ID。")}
+							</FieldDescription>
 						</div>
 						<div className="border-border overflow-hidden rounded-lg border">
 							<div className="scroll-fade-y max-h-60 overflow-y-auto">
-								<Table className="table-fixed" aria-label="Models">
+								<Table className="table-fixed" aria-label={uiText("Models", "模型")}>
 									<TableHeader>
 										<TableRow>
-											<TableHead scope="col">Model ID</TableHead>
+											<TableHead scope="col">{uiText("Model ID", "模型 ID")}</TableHead>
 											<TableHead scope="col" className="w-[5.5rem] text-center">
-												Reasoning
+												{uiText("Reasoning", "推理")}
 											</TableHead>
 											<TableHead scope="col" className="w-[5.5rem] text-center">
-												Images
+												{uiText("Images", "图片")}
 											</TableHead>
-											<TableHead scope="col" className="w-14">
-												<span className="sr-only">Actions</span>
+											<TableHead scope="col" className="w-16">
+												<span className="sr-only">{uiText("Actions", "操作")}</span>
 											</TableHead>
 										</TableRow>
 									</TableHeader>
@@ -426,13 +460,16 @@ export function CustomProviderForm({
 										<TableBody>
 											<TableRow>
 												<TableCell className="text-muted-foreground font-medium">
-													All models
+													{uiText("All models", "所有模型")}
 												</TableCell>
 												<TableCell className="text-center">
 													<Checkbox
 														checked={allModelsSupportReasoning}
 														onCheckedChange={(checked) => updateAllModels({ reasoning: checked })}
-														aria-label="Toggle reasoning support for all models"
+														aria-label={uiText(
+															"Toggle reasoning support for all models",
+															"切换所有模型的推理支持",
+														)}
 														data-qa-id="kilo-providers-model-reasoning-all"
 													/>
 												</TableCell>
@@ -442,7 +479,10 @@ export function CustomProviderForm({
 														onCheckedChange={(checked) =>
 															updateAllModels({ supportsImages: checked })
 														}
-														aria-label="Toggle image input support for all models"
+														aria-label={uiText(
+															"Toggle image input support for all models",
+															"切换所有模型的图片输入支持",
+														)}
 														data-qa-id="kilo-providers-model-images-all"
 													/>
 												</TableCell>
@@ -460,7 +500,10 @@ export function CustomProviderForm({
 															onCheckedChange={(checked) =>
 																updateModel(index, { reasoning: checked })
 															}
-															aria-label={`Reasoning support for ${model.id}`}
+															aria-label={uiText(
+																`Reasoning support for ${model.id}`,
+																`${model.id} 的推理支持`,
+															)}
 															data-qa-id={`kilo-providers-model-reasoning-${index}`}
 														/>
 													</TableCell>
@@ -470,7 +513,10 @@ export function CustomProviderForm({
 															onCheckedChange={(checked) =>
 																updateModel(index, { supportsImages: checked })
 															}
-															aria-label={`Image input support for ${model.id}`}
+															aria-label={uiText(
+																`Image input support for ${model.id}`,
+																`${model.id} 的图片输入支持`,
+															)}
 															data-qa-id={`kilo-providers-model-images-${index}`}
 														/>
 													</TableCell>
@@ -479,7 +525,7 @@ export function CustomProviderForm({
 															type="button"
 															variant="ghost"
 															size="icon-xs"
-															aria-label={`Remove ${model.id}`}
+															aria-label={uiText(`Remove ${model.id}`, `移除 ${model.id}`)}
 															onClick={() =>
 																setForm((current) => ({
 																	...current,
@@ -504,13 +550,13 @@ export function CustomProviderForm({
 								className="border-border border-t p-2.5"
 							>
 								<FieldLabel htmlFor={ids.modelId} className="sr-only">
-									Model ID
+									{uiText("Model ID", "模型 ID")}
 								</FieldLabel>
 								<div className={MODEL_ROW_LAYOUT}>
 									<Input
 										id={ids.modelId}
 										className="min-w-40 flex-1"
-										placeholder="e.g. gpt-4.1"
+										placeholder={uiText("e.g. gpt-4.1", "例如 gpt-4.1")}
 										value={modelDraft.id}
 										aria-invalid={Boolean(modelDraftError) || undefined}
 										onChange={(event) => {
@@ -530,7 +576,7 @@ export function CustomProviderForm({
 											onCheckedChange={(checked) =>
 												setModelDraft((current) => ({ ...current, reasoning: checked }))
 											}
-											aria-label="Reasoning support for new model"
+											aria-label={uiText("Reasoning support for new model", "新模型支持推理")}
 											data-qa-id="kilo-providers-model-reasoning-input"
 										/>
 									</div>
@@ -540,7 +586,7 @@ export function CustomProviderForm({
 											onCheckedChange={(checked) =>
 												setModelDraft((current) => ({ ...current, supportsImages: checked }))
 											}
-											aria-label="Image input support for new model"
+											aria-label={uiText("Image input support for new model", "新模型支持图片输入")}
 											data-qa-id="kilo-providers-model-images-input"
 										/>
 									</div>
@@ -554,7 +600,7 @@ export function CustomProviderForm({
 										data-qa-id="kilo-providers-add-model"
 									>
 										<PlusIcon data-icon="inline-start" />
-										Add
+										{uiText("Add", "添加")}
 									</Button>
 								</div>
 								{modelDraftError ? <FieldError>{modelDraftError}</FieldError> : null}
@@ -570,9 +616,9 @@ export function CustomProviderForm({
 								data-qa-id="kilo-providers-custom-advanced"
 							>
 								<div className="min-w-0">
-									<p className="text-sm font-medium">Advanced settings</p>
+									<p className="text-sm font-medium">{uiText("Advanced settings", "高级设置")}</p>
 									<p className="text-muted-foreground text-xs">
-										Custom request headers
+										{uiText("Custom request headers", "自定义请求头")}
 										{form.headers.length ? ` · ${form.headers.length}` : ""}
 									</p>
 								</div>
@@ -581,22 +627,29 @@ export function CustomProviderForm({
 							<CollapsibleContent>
 								<Separator />
 								<FieldSet className="gap-2 p-3">
-									<FieldLegend className="sr-only">Custom headers</FieldLegend>
+									<FieldLegend className="sr-only">
+										{uiText("Custom headers", "自定义请求头")}
+									</FieldLegend>
 									<FieldDescription>
-										Header values are saved to your configuration. Use {"{env:MY_API_TOKEN}"} for
-										secrets.
+										{uiText(
+											"Header values are saved to your configuration. Use {env:MY_API_TOKEN} for secrets.",
+											"请求头的值会保存到配置中。敏感信息请通过 {env:MY_API_TOKEN} 引用环境变量。",
+										)}
 									</FieldDescription>
 									<div className="border-border overflow-hidden rounded-lg border">
 										<div className="scroll-fade-y max-h-48 overflow-y-auto">
-											<Table className="table-fixed" aria-label="Custom request headers">
+											<Table
+												className="table-fixed"
+												aria-label={uiText("Custom request headers", "自定义请求头")}
+											>
 												<TableHeader>
 													<TableRow>
 														<TableHead scope="col" className="w-[40%]">
-															Name
+															{uiText("Name", "名称")}
 														</TableHead>
-														<TableHead scope="col">Value</TableHead>
-														<TableHead scope="col" className="w-14">
-															<span className="sr-only">Actions</span>
+														<TableHead scope="col">{uiText("Value", "值")}</TableHead>
+														<TableHead scope="col" className="w-16">
+															<span className="sr-only">{uiText("Actions", "操作")}</span>
 														</TableHead>
 													</TableRow>
 												</TableHeader>
@@ -621,7 +674,10 @@ export function CustomProviderForm({
 																		type="button"
 																		variant="ghost"
 																		size="icon-xs"
-																		aria-label={`Remove header ${index + 1}`}
+																		aria-label={uiText(
+																			`Remove header ${index + 1}`,
+																			`移除第 ${index + 1} 个请求头`,
+																		)}
 																		onClick={() =>
 																			setForm((current) => ({
 																				...current,
@@ -648,11 +704,11 @@ export function CustomProviderForm({
 											<div className={HEADER_ROW_LAYOUT}>
 												<Field className="gap-0">
 													<FieldLabel htmlFor={ids.headerKey} className="sr-only">
-														Header name
+														{uiText("Header name", "请求头名称")}
 													</FieldLabel>
 													<Input
 														id={ids.headerKey}
-														placeholder="e.g. Authorization"
+														placeholder={uiText("e.g. Authorization", "例如 Authorization")}
 														value={headerDraft.key}
 														aria-invalid={Boolean(headerDraftError) || undefined}
 														onChange={(event) => {
@@ -672,11 +728,14 @@ export function CustomProviderForm({
 												</Field>
 												<Field className="gap-0">
 													<FieldLabel htmlFor={ids.headerValue} className="sr-only">
-														Header value
+														{uiText("Header value", "请求头的值")}
 													</FieldLabel>
 													<Input
 														id={ids.headerValue}
-														placeholder="e.g. Bearer {env:API_TOKEN}"
+														placeholder={uiText(
+															"e.g. Bearer {env:API_TOKEN}",
+															"例如 Bearer {env:API_TOKEN}",
+														)}
 														value={headerDraft.value}
 														aria-invalid={Boolean(headerDraftError) || undefined}
 														onChange={(event) => {
@@ -704,7 +763,7 @@ export function CustomProviderForm({
 													data-qa-id="kilo-providers-add-header"
 												>
 													<PlusIcon data-icon="inline-start" />
-													Add
+													{uiText("Add", "添加")}
 												</Button>
 											</div>
 											{headerDraftError ? <FieldError>{headerDraftError}</FieldError> : null}
@@ -725,7 +784,11 @@ export function CustomProviderForm({
 			{inline ? (
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<p className="text-muted-foreground text-xs">
-						OpenAI- or Anthropic-compatible endpoint. {setupGuideLink}
+						{uiText(
+							"OpenAI- or Anthropic-compatible endpoint. ",
+							"兼容 OpenAI 或 Anthropic 的接口。",
+						)}
+						{setupGuideLink}
 					</p>
 					<div className="ml-auto flex gap-2">
 						{cancelOrBack}
@@ -733,8 +796,8 @@ export function CustomProviderForm({
 					</div>
 				</div>
 			) : (
-				<DialogFooter className="m-0 rounded-b-xl px-4 py-3">
-					{stepIndicator}
+				<DialogFooter className="m-0 rounded-b-xl px-4 py-3 sm:items-center">
+					{footerNotice ? <div className="min-w-0 sm:mr-auto">{footerNotice}</div> : null}
 					{cancelOrBack}
 					{submitButton}
 				</DialogFooter>

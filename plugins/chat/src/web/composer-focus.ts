@@ -14,6 +14,8 @@ import {
 } from "@kilo-desktop/plugin-work-sessions/contracts";
 
 import {
+	AutoApprove,
+	DEFAULT_NEW_CHAT_APPROVAL,
 	AGENT_PANE_KIND,
 	chatPaneObject,
 	Composer,
@@ -98,6 +100,9 @@ export class ComposerFocus {
 								: workspaceId;
 						const workSession = await workSessions.methods.create({ workspaceId: workspace });
 						const chat = await workSessions.methods.createChat({ id: workSession.id });
+						await ctx.domainObjects
+							.get(AutoApprove)
+							?.methods.setMode({ chatId: chat.id, mode: DEFAULT_NEW_CHAT_APPROVAL });
 						await ctx.domainObjects.get(Panes)?.methods.open({
 							workSessionId: workSession.id,
 							kind: AGENT_PANE_KIND,

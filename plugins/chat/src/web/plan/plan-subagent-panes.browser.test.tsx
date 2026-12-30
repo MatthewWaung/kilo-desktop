@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import type { Pane } from "@kilo-desktop/plugin-work-sessions/contracts";
 
 import {
+	ChatPreferences,
 	chatPaneObject,
 	PLAN_PANE_KIND,
 	SUBAGENT_PANE_KIND,
@@ -300,7 +301,10 @@ describe("the plan pane", () => {
 
 	it("brings the agent pane's agent along when the plan is approved there", async () => {
 		const fake = server(planTurn());
-		await show(fake, { otherPanes: [planPaneOf("ses_a")] });
+		const host = await show(fake, { otherPanes: [planPaneOf("ses_a")] });
+		await host.host.main.kernelSdk.domainObjects
+			.get(ChatPreferences)!
+			.methods.setFixedAgent({ fixedAgent: null });
 		const agent = page.getByTestId("kilo-agent-selector-trigger");
 		await expect.element(agent, WAIT).toHaveTextContent("Code");
 		await userEvent.click(page.getByTestId("kilo-composer-input"));

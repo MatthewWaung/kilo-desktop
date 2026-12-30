@@ -20,7 +20,9 @@ function agentLabel(agent: { name: string; displayName: string }) {
 
 /** The agent picker's menu: the agents Kilo offers, with their colours. */
 function AgentMenu({ children }: ComposerActionStateProps<ComposerActionMenu>) {
-	const { agent, setAgent, catalog, isCatalogPending, isCatalogError } = useChatAgentSelection();
+	const { agent, setAgent, catalog, isFixed, isCatalogPending, isCatalogError } =
+		useChatAgentSelection();
+	if (isFixed) return null;
 	const displayCatalog = catalog ?? (isCatalogPending ? OPTIMISTIC_AGENT_CATALOG : undefined);
 	const agents = displayCatalog?.agents ?? [];
 	const selected = findCatalogAgent(displayCatalog, agent);

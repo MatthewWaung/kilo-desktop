@@ -6,6 +6,7 @@ type ChatAgentSelectionStatus = {
 	agent: string | undefined;
 	setAgent: (agent: string) => void;
 	catalog: KiloAgentCatalog | undefined;
+	isFixed?: boolean;
 	isCatalogPending: boolean;
 	isCatalogError: boolean;
 };

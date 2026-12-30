@@ -31,7 +31,7 @@ function autoApproveMain(fail = false) {
 	const entry = definePlugin({
 		register(sdk) {
 			const provider = sdk.domainObjects.provide(AutoApprove, () => ({
-				initialState: { mode: "manual", holding: [] },
+				initialState: { mode: "manual", byChat: {}, holding: [] },
 				methods: {
 					setMode: ({ mode }) => {
 						setMode(mode);

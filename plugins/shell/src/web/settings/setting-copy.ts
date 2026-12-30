@@ -10,6 +10,7 @@ const titles: Readonly<Record<string, string>> = {
 	"kilo.notebook/notebooks": "笔记本",
 	"kilo.developer/tools": "开发者工具",
 	"kilo.shell/ai": "AI",
+	"kilo.chat/chat-modes": "聊天",
 	"kilo.shell/about": "关于",
 	"kilo.shell/account": "账户",
 	"kilo.shell/appearance": "外观",
