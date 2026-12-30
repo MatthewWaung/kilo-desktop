@@ -1,14 +1,12 @@
-import type { FC, ReactNode } from "react";
-import { ArrowDownToLineIcon, ArrowUpIcon, FolderIcon, GitForkIcon } from "lucide-react";
+import type { FC } from "react";
+import { FolderIcon, GitForkIcon } from "lucide-react";
 
 import type { DomainObjectState } from "@kilo-desktop/kernel";
 import { useDomainObjectState } from "@kilo-desktop/kernel/web";
 import { Workspaces } from "@kilo-desktop/plugin-work-sessions/contracts";
 
-import type { ComposerUsageView } from "../usage/session-model-usage";
 import { useComposerUsageView } from "../usage/use-session-model-usage";
 import { ComposerContext as ComposerUsage } from "../usage/composer-context";
-import { CostMeter } from "../usage/cost-meter";
 import { ComposerActionSlotView, useComposerContext } from "./composer-actions";
 
 const basename = (path: string) =>
@@ -16,17 +14,6 @@ const basename = (path: string) =>
 		.replace(/[\\/]+$/u, "")
 		.split(/[\\/]/u)
 		.at(-1) ?? path;
-
-const Metric: FC<{ icon?: ReactNode; value: string; qa: string }> = ({ icon, value, qa }) => {
-	return (
-		<span data-qa-id={qa} className="flex items-center gap-0.5">
-			{icon}
-			<span className="text-foreground/70 text-xs tracking-tight tabular-nums">{value}</span>
-		</span>
-	);
-};
-
-const metricIcon = "size-3 text-foreground/40";
 
 export const ComposerSessionMode: FC<{ isWorktree: boolean; name?: string | undefined }> = ({
 	isWorktree,
@@ -49,7 +36,7 @@ export const ComposerSessionMode: FC<{ isWorktree: boolean; name?: string | unde
 
 /**
  * The strip under a chat's composer: where the chat works (its folder or
- * worktree), `footer` composer actions (git's branch) and the chat's usage.
+ * worktree), branch actions on the left, and usage controls on the right.
  * A new chat in a session already knows where it works, so it shows the
  * strip before its first message, with no usage yet.
  */
@@ -82,40 +69,16 @@ export const ComposerFooter: FC = () => {
 				/>
 				<ComposerActionSlotView slot="footer" />
 			</div>
-			{view ? <FooterUsage view={view} /> : null}
+			{view ? (
+				<div className="relative flex shrink-0 items-center">
+					<ComposerActionSlotView slot="footer-end" />
+					<ComposerUsage
+						usage={view.context}
+						tokens={view.tokenUsage}
+						modelUsage={view.modelUsage}
+					/>
+				</div>
+			) : null}
 		</div>
 	);
 };
-
-/** The chat's context and cost, once it has run. */
-const FooterUsage: FC<{ view: ComposerUsageView }> = ({ view }) => (
-	<ComposerUsage
-		className="relative shrink-0"
-		usage={view.context}
-		tokens={view.tokenUsage}
-		rail={
-			<span className="flex items-center gap-2.5">
-				<span className="flex items-center gap-2.5 @max-[32rem]:hidden">
-					<Metric
-						icon={<ArrowUpIcon className={metricIcon} aria-hidden />}
-						value={view.tokensInLabel}
-						qa="kilo-composer-footer-tokens-in"
-					/>
-					<Metric
-						icon={<ArrowDownToLineIcon className={metricIcon} aria-hidden />}
-						value={view.tokensOutLabel}
-						qa="kilo-composer-footer-tokens-out"
-					/>
-				</span>
-				<Metric value={view.costLabel} qa="kilo-composer-footer-cost" />
-			</span>
-		}
-	>
-		<CostMeter
-			runCost={view.runCost}
-			sessionCost={view.sessionCost}
-			lines={view.lines}
-			className="max-w-none border-0 bg-transparent p-0 shadow-none"
-		/>
-	</ComposerUsage>
-);

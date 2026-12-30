@@ -13,7 +13,7 @@ function failureMessage(error: unknown): string | undefined {
 }
 
 /**
- * The `kilo.chat/compact` command, placed in the `/` menu as `/compact`:
+ * The `kilo.chat/compact` command, shared by `/compact` and the footer button,
  * asks Kilo to summarize the chat so far (`session.summarize`) with the
  * pane's model, freeing up its context window, as Kilo's other clients do
  * (the server doesn't run `compact` through `session.command`). It refuses,

@@ -241,6 +241,29 @@ describe("top bar", () => {
 		await expect.element(header()).toHaveAttribute("data-collapsed");
 	});
 
+	it.each(["windows", "mac"] as const)(
+		"keeps the title and actions on the same centerline on %s",
+		async (platform) => {
+			const { renderer } = await renderShell([home(["title", "action"])], {
+				desktop: true,
+				platform,
+			});
+			await openSession(renderer, true);
+			const title = header().getByText("Session title");
+			const action = header().getByRole("button", { name: "Share" });
+			const toggle = page.getByTestId("sidebar-nav-toggle");
+			const centerY = (element: Element) => {
+				const { top, height } = element.getBoundingClientRect();
+				return top + height / 2;
+			};
+			const offset = platform === "windows" ? 2 : 0;
+			await expect
+				.poll(() => centerY(title.element()) - centerY(toggle.element()))
+				.toBeCloseTo(offset);
+			expect(centerY(action.element())).toBeCloseTo(centerY(title.element()));
+		},
+	);
+
 	it("shows the top-bar-title winner in place of the main contribution's title", async () => {
 		const { renderer } = await renderShell([home(["title"], "Sessions")]);
 		await expect.element(page.getByTestId("shell-top-bar-title")).toHaveTextContent("Sessions");
@@ -339,7 +362,7 @@ describe("top bar", () => {
 			.poll(
 				() => main.getBoundingClientRect().top - header().element().getBoundingClientRect().bottom,
 			)
-			.toBe(4);
+			.toBe(3);
 		expect(page.getByTestId("sidebar-titlebar").element().getBoundingClientRect().bottom).toBe(
 			main.getBoundingClientRect().top,
 		);

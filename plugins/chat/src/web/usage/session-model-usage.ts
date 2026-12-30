@@ -1,4 +1,3 @@
-import type { CostLine } from "./cost-meter";
 import type { KiloCatalogModel } from "../selection/model-catalog";
 import type { ServerConnection as KiloGlobalConnection } from "@kilo-desktop/plugin-core/contracts";
 import { directoryClient as createKiloDirectoryClient } from "../runtime/kilo-client";
@@ -38,7 +37,6 @@ export type ThreadUsageMessage = {
 			usage?: { inputTokens?: number; outputTokens?: number };
 		}>;
 		custom?: {
-			cost?: unknown;
 			tokens?: unknown;
 			opencode?: unknown;
 		};
@@ -66,18 +64,17 @@ export type ComposerTokenUsage = {
 	cacheWrite: number;
 };
 
+export type ModelTokenUsage = {
+	id: string;
+	model: string;
+	inputTokens: number;
+	outputTokens: number;
+};
+
 export type ComposerUsageView = {
-	tokensIn: number;
-	tokensOut: number;
-	cost: number;
-	costLabel: string;
-	tokensInLabel: string;
-	tokensOutLabel: string;
 	context: ComposerContextUsage;
 	tokenUsage: ComposerTokenUsage;
-	runCost: string;
-	sessionCost: string;
-	lines: readonly CostLine[];
+	modelUsage: readonly ModelTokenUsage[];
 };
 
 const EMPTY_TOKENS: SessionModelUsageTokens = {
@@ -88,16 +85,6 @@ const EMPTY_TOKENS: SessionModelUsageTokens = {
 };
 
 const DATE_SUFFIX = /(?:-(?:20\d{6}|20\d{2}-\d{2}-\d{2}))(?:-v\d+(?::\d+)?)?$/i;
-
-const usd = new Intl.NumberFormat("en-US", {
-	style: "currency",
-	currency: "USD",
-});
-
-export function formatUsd(value: number): string {
-	const amount = Math.max(0, Number.isFinite(value) ? value : 0);
-	return usd.format(amount);
-}
 
 export function formatCompactCount(value: number): string {
 	const count = Math.max(0, Number.isFinite(value) ? value : 0);
@@ -122,26 +109,6 @@ export function tokensFromMessage(
 		tokensFromStepFinishParts(messageParts(message));
 	if (tokens) tokensByMessage.set(message, tokens);
 	return tokens;
-}
-
-export function costFromMessage(message: ThreadUsageMessage | undefined): number {
-	if (!message || message.role !== "assistant") return 0;
-	const customCost = asNonNegative(message.metadata?.custom?.cost);
-	if (customCost > 0) return customCost;
-	let fromParts = 0;
-	for (const part of messageParts(message)) {
-		if (!isStepFinishPart(part)) continue;
-		fromParts += asNonNegative(asRecord(part.data)?.cost);
-	}
-	return fromParts;
-}
-
-export function lastAssistantCost(messages: readonly ThreadUsageMessage[]): number | undefined {
-	for (let index = messages.length - 1; index >= 0; index -= 1) {
-		const cost = costFromMessage(messages[index]);
-		if (cost > 0) return cost;
-	}
-	return undefined;
 }
 
 export function fallbackTotalsFromMessages(
@@ -194,58 +161,34 @@ export function modelUsageName(
 		.replace(/^qwen(?=\d)/i, "Qwen ");
 }
 
-export function toCostLines(
-	models: readonly SessionModelUsageModel[],
-	totalCost: number,
-	catalog: readonly KiloCatalogModel[] | undefined,
-): CostLine[] {
-	return models.map((model) => ({
-		model: modelUsageName(model, catalog),
-		inputTokens: model.tokens.input,
-		outputTokens: model.tokens.output,
-		cost: formatUsd(model.cost),
-		share: totalCost > 0 ? model.cost / totalCost : 0,
-	}));
-}
-
 export function toComposerUsageView(input: {
 	usage: SessionModelUsage | undefined;
 	fallback: { input: number; output: number } | SessionModelUsageTokens;
 	tokens?: SessionModelUsageTokens;
 	contextWindow: number | undefined;
 	catalog: readonly KiloCatalogModel[] | undefined;
-	runCost?: number | undefined;
 }): ComposerUsageView {
 	const billed = input.usage?.totals.tokens;
 	const fallback = fallbackTokens(input.fallback);
-	const tokensIn = billed?.input ?? fallback.input;
-	const tokensOut = billed?.output ?? fallback.output;
-	const sessionCost = input.usage?.totals.cost ?? 0;
-	const runCost = input.runCost ?? sessionCost;
-	const costLabel = formatUsd(sessionCost);
-	const lines = input.usage ? toCostLines(input.usage.models, sessionCost, input.catalog) : [];
 	const tokens = input.tokens ?? EMPTY_TOKENS;
 	return {
-		tokensIn,
-		tokensOut,
-		cost: sessionCost,
-		costLabel,
-		tokensInLabel: formatCompactCount(tokensIn),
-		tokensOutLabel: formatCompactCount(tokensOut),
 		context: {
 			used: occupancyFromTokens(tokens),
 			total: input.contextWindow ?? 0,
 		},
 		tokenUsage: {
-			input: tokensIn,
-			output: tokensOut,
+			input: billed?.input ?? fallback.input,
+			output: billed?.output ?? fallback.output,
 			reasoning: billed?.reasoning ?? fallback.reasoning,
 			cacheRead: billed?.cache.read ?? fallback.cache.read,
 			cacheWrite: billed?.cache.write ?? fallback.cache.write,
 		},
-		runCost: formatUsd(runCost),
-		sessionCost: formatUsd(sessionCost),
-		lines,
+		modelUsage: (input.usage?.models ?? []).map((model) => ({
+			id: `${model.providerID}/${model.modelID}`,
+			model: modelUsageName(model, input.catalog),
+			inputTokens: model.tokens.input,
+			outputTokens: model.tokens.output,
+		})),
 	};
 }
 

@@ -3,14 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
 	fallbackTotalsFromMessages,
 	formatCompactCount,
-	formatUsd,
-	lastAssistantCost,
 	lastAssistantTokens,
-	modelUsageName,
 	parseSessionModelUsage,
 	resolveServerSessionId,
 	toComposerUsageView,
-	toCostLines,
 	type SessionModelUsage,
 	type ThreadUsageMessage,
 } from "./session-model-usage";
@@ -56,43 +52,41 @@ const usage: SessionModelUsage = {
 };
 
 describe("session-model-usage mapper", () => {
-	it("formats compact counts and USD", () => {
+	it("formats compact counts", () => {
 		expect(formatCompactCount(0)).toBe("0");
 		expect(formatCompactCount(999)).toBe("999");
 		expect(formatCompactCount(1_200)).toBe("1.2K");
 		expect(formatCompactCount(1_000_000)).toBe("1.0M");
-		expect(formatUsd(0)).toBe("$0.00");
-		expect(formatUsd(0.0125)).toBe("$0.01");
-		expect(formatUsd(0.231471)).toBe("$0.23");
-		expect(formatUsd(12.166524)).toBe("$12.17");
 	});
 
-	it("maps models to CostMeter lines with shares and cleaned names", () => {
-		const lines = toCostLines(usage.models, usage.totals.cost, [
+	it("keeps model names and input/output counts in the composer view", () => {
+		const view = toComposerUsageView({
+			usage,
+			fallback: { input: 0, output: 0 },
+			contextWindow: undefined,
+			catalog: [
+				{
+					id: "anthropic/claude-sonnet",
+					name: "Anthropic: Claude Sonnet (50% off)",
+					providerID: "anthropic",
+					modelID: "claude-sonnet",
+				},
+			],
+		});
+		expect(view.modelUsage).toEqual([
 			{
 				id: "anthropic/claude-sonnet",
-				name: "Anthropic: Claude Sonnet (50% off)",
-				providerID: "anthropic",
-				modelID: "claude-sonnet",
-			},
-		]);
-		expect(lines).toEqual([
-			{
 				model: "Claude Sonnet",
 				inputTokens: 10_000,
 				outputTokens: 2_000,
-				cost: "$0.01",
-				share: 0.01 / 0.0125,
 			},
 			{
+				id: "kilo/moonshotai/kimi-k2.7-code-20260612",
 				model: "kimi-k2.7-code",
 				inputTokens: 2_400,
 				outputTokens: 1_200,
-				cost: "$0.00",
-				share: 0.0025 / 0.0125,
 			},
 		]);
-		expect(modelUsageName(usage.models[1]!, undefined)).toBe("kimi-k2.7-code");
 	});
 
 	it("uses last-assistant occupancy for the ring, not billed totals", () => {
@@ -132,13 +126,12 @@ describe("session-model-usage mapper", () => {
 		});
 	});
 
-	it("reads OpenCode metadata.custom tokens and last-turn cost", () => {
+	it("reads OpenCode metadata.custom tokens", () => {
 		const messages: ThreadUsageMessage[] = [
 			{
 				role: "assistant",
 				metadata: {
 					custom: {
-						cost: 0.1,
 						tokens: { input: 37_700, output: 200, reasoning: 0, cache: { read: 0, write: 0 } },
 					},
 				},
@@ -147,13 +140,11 @@ describe("session-model-usage mapper", () => {
 				role: "assistant",
 				metadata: {
 					custom: {
-						cost: 0.07,
 						tokens: { input: 60_700, output: 232, reasoning: 0, cache: { read: 0, write: 0 } },
 					},
 				},
 			},
 		];
-		expect(lastAssistantCost(messages)).toBe(0.07);
 		expect(lastAssistantTokens(messages)).toEqual({
 			input: 60_700,
 			output: 232,
@@ -168,7 +159,6 @@ describe("session-model-usage mapper", () => {
 			...(lastTokens === undefined ? {} : { tokens: lastTokens }),
 			contextWindow: 500_000,
 			catalog: undefined,
-			runCost: 0.07,
 		});
 		expect(view.context).toEqual({
 			used: 60_932,
@@ -181,8 +171,6 @@ describe("session-model-usage mapper", () => {
 			cacheRead: 0,
 			cacheWrite: 0,
 		});
-		expect(view.runCost).toBe("$0.07");
-		expect(view.sessionCost).toBe("$0.01");
 	});
 
 	it("builds the composer view from API totals and occupancy", () => {
@@ -216,9 +204,6 @@ describe("session-model-usage mapper", () => {
 				},
 			],
 		});
-		expect(view.tokensInLabel).toBe("12.4K");
-		expect(view.tokensOutLabel).toBe("3.2K");
-		expect(view.costLabel).toBe("$0.01");
 		expect(view.context).toEqual({
 			used: 20_200,
 			total: 200_000,
@@ -230,7 +215,6 @@ describe("session-model-usage mapper", () => {
 			cacheRead: 5_000,
 			cacheWrite: 400,
 		});
-		expect(view.lines).toHaveLength(2);
 	});
 
 	it("falls back to message tokens when the API payload is missing", () => {
@@ -240,9 +224,6 @@ describe("session-model-usage mapper", () => {
 			contextWindow: undefined,
 			catalog: undefined,
 		});
-		expect(view.tokensIn).toBe(1_200);
-		expect(view.tokensOut).toBe(800);
-		expect(view.costLabel).toBe("$0.00");
 		expect(view.context).toEqual({ used: 0, total: 0 });
 		expect(view.tokenUsage).toEqual({
 			input: 1_200,
@@ -251,7 +232,7 @@ describe("session-model-usage mapper", () => {
 			cacheRead: 0,
 			cacheWrite: 0,
 		});
-		expect(view.lines).toEqual([]);
+		expect(view.modelUsage).toEqual([]);
 	});
 
 	it("parses a session model-usage payload and rejects junk", () => {

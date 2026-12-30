@@ -318,7 +318,10 @@ describe("client slash commands", () => {
 	const summarizeCalls = (host: Awaited<ReturnType<typeof renderChat>>) =>
 		host.server.requestsTo("POST", "/session/ses_a/summarize");
 
-	async function expectOneCompaction(host: Awaited<ReturnType<typeof renderChat>>) {
+	async function expectOneCompaction(
+		host: Awaited<ReturnType<typeof renderChat>>,
+		expectedDraft = "",
+	) {
 		await expect.poll(() => summarizeCalls(host).length).toBe(1);
 		expect(summarizeCalls(host)[0]).toMatchObject({
 			directory: "/projects/app",
@@ -326,7 +329,7 @@ describe("client slash commands", () => {
 		});
 		expect(host.server.requestsTo("POST", "/session/ses_a/prompt_async")).toEqual([]);
 		expect(host.server.requestsTo("POST", "/session/ses_a/command")).toEqual([]);
-		await expect.element(input()).toHaveTextContent("");
+		await expect.poll(() => input().element().textContent).toBe(expectedDraft);
 		expect(summarizeCalls(host)).toHaveLength(1);
 	}
 
@@ -341,6 +344,43 @@ describe("client slash commands", () => {
 		await expect
 			.element(page.getByText("Summarize the chat so far to free up context"))
 			.toBeVisible();
+	});
+
+	it("compacts from the context footer without sending or clearing the draft", async () => {
+		const server = new FakeKiloServer();
+		let release!: (response: Response) => void;
+		const response = new Promise<Response>((resolve) => {
+			release = resolve;
+		});
+		server.summarize = () => response;
+		const host = await renderOnChat(server);
+		await input().fill("Keep this draft");
+		const clipboardData = new DataTransfer();
+		clipboardData.items.add(new File(["notes"], "notes.txt", { type: "text/plain" }));
+		input()
+			.element()
+			.dispatchEvent(
+				new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }),
+			);
+		const attachment = page.getByRole("button", { name: "Remove file" });
+		await expect.element(attachment).toBeInTheDocument();
+
+		const footer = page.getByTestId("kilo-composer-footer");
+		const compact = footer.getByRole("button", { name: "Compact context" });
+		const ring = footer.getByTestId("kilo-composer-context");
+		await expect.element(compact).toBeVisible();
+		await expect.element(ring).toBeVisible();
+		expect(compact.element().getBoundingClientRect().right).toBeLessThanOrEqual(
+			ring.element().getBoundingClientRect().left,
+		);
+		await compact.click();
+		await expect.poll(() => summarizeCalls(host).length).toBe(1);
+		await expect.element(compact).toBeDisabled();
+		release(Response.json(true));
+		await expect.element(compact).toBeEnabled();
+
+		await expectOneCompaction(host, "Keep this draft");
+		await expect.element(attachment).toBeInTheDocument();
 	});
 
 	it("compacts the chat when /compact is picked from the menu", async () => {
@@ -381,6 +421,9 @@ describe("client slash commands", () => {
 	it("explains instead of compacting a chat that hasn't started", async () => {
 		const host = await renderChat();
 		await expect.element(input()).toBeVisible();
+		await expect
+			.element(page.getByRole("button", { name: "Compact context" }))
+			.not.toBeInTheDocument();
 		await input().click();
 		await userEvent.keyboard("/compact");
 		await userEvent.keyboard("{Enter}");
@@ -394,10 +437,12 @@ describe("client slash commands", () => {
 		await vi.waitFor(() => expect(server.openStreams).toBe(1));
 		server.emit("session.status", { sessionID: "ses_a", status: { type: "busy" } });
 		await expect.element(page.getByTestId("kilo-composer-stop")).toBeVisible();
+		await expect.element(page.getByRole("button", { name: "Compact context" })).toBeDisabled();
 		await input().click();
 		await userEvent.keyboard("/compact");
 		await userEvent.keyboard("{Enter}");
-		await expect.element(page.getByText("Wait for the agent to finish")).toBeVisible();
+		const notifications = page.getByRole("region", { name: /^Notifications/ });
+		await expect.element(notifications.getByText("Wait for the agent to finish")).toBeVisible();
 		expect(summarizeCalls(onChat)).toEqual([]);
 	});
 

@@ -480,6 +480,10 @@ _ext_ marks third-party examples. Promote a row to a real extension point
 when a contributor appears (then remove it here), and add rows whenever a
 surface is built or changed.
 
+For controls beside chat context usage, use the existing
+`kilo.chat/composer-action` point's `footer-end` slot. This can also host
+context-related controls from other plugins, such as a context inspector.
+
 | Owner                | Candidate extension point    | Kind | Status | What it extends                                                                       | Would contribute                                                                      |
 | -------------------- | ---------------------------- | ---- | ------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `kilo.chat`          | `composer-context`           | A    | Next   | Removable context chips from what the person is looking at                            | files (open file, selection); browser (current page); terminal (last failed command)  |
@@ -564,6 +568,10 @@ Desktop first-use setup is owned by `kilo.shell` and shared through its existing
 Git branch controls on New Session and in the chat composer are for detected repositories only; explicit repository initialization stays in the Changes pane. The Git service checks repository type before listing worktrees, so opening a plain workspace neither initializes Git nor logs a failed worktree listing.
 
 The default Kilo palette shares a bottom-to-top soft straw-yellow → pale green → pale blue gradient across the left sidebar and title bar, with muted olive, green and slate-blue stops in dark mode. The same renderer paint applies before and after mount and honors sidebar vibrancy. The light chrome uses a darker muted-text token to stay readable on the softer yellow; pane surfaces and floating sidebars keep their own palette tokens.
+
+The chat's footer compaction action shares the `/compact` command and the
+pane's model. Unlike a slash invocation, it leaves draft text and attachments
+untouched.
 
 **Open decisions**
 

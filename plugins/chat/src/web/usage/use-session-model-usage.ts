@@ -11,7 +11,6 @@ import { useOptionalOpenCodeSession } from "../runtime/use-optional-opencode-run
 import {
 	fallbackTotalsFromMessages,
 	fetchSessionModelUsage,
-	lastAssistantCost,
 	lastAssistantId,
 	lastAssistantTokens,
 	resolveServerSessionId,
@@ -66,9 +65,6 @@ export function useComposerUsageView(): ComposerUsageView | undefined {
 	const assistantId = useAuiState((state) =>
 		lastAssistantId(state.thread.messages as readonly ThreadUsageMessage[]),
 	);
-	const runCost = useAuiState((state) =>
-		lastAssistantCost(state.thread.messages as readonly ThreadUsageMessage[]),
-	);
 	const contextWindow = catalog?.models.find(
 		(entry) => entry.providerID === model?.providerID && entry.modelID === model?.modelID,
 	)?.contextWindow;
@@ -107,6 +103,5 @@ export function useComposerUsageView(): ComposerUsageView | undefined {
 		...(tokens === undefined ? {} : { tokens }),
 		contextWindow,
 		catalog: catalog?.models,
-		runCost,
 	});
 }

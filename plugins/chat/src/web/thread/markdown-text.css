@@ -1,3 +1,22 @@
+.chat-markdown .aui-md-inline-code {
+	background-color: color-mix(in oklab, var(--muted) 96%, var(--foreground));
+}
+
+.chat-markdown a.aui-md-a:any-link {
+	--pierre-file-icon-color: currentColor;
+	color: light-dark(#2c67c5, #86b9ff);
+}
+
+.chat-markdown .aui-md-table > thead > tr > .aui-md-th {
+	background-color: light-dark(#f1f9ff, #1b3343);
+	border: 1px solid color-mix(in oklab, var(--muted-foreground) 20%, transparent);
+	border-inline-end-width: 0;
+}
+
+.chat-markdown .aui-md-table > thead > tr > .aui-md-th:last-child {
+	border-inline-end-width: 1px;
+}
+
 [data-reading-surface="reply"] .aui-md :is(p, li) {
 	line-height: 1.75;
 }

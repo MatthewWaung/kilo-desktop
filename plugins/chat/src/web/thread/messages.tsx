@@ -855,7 +855,7 @@ const UserMessage: FC = () => {
 		>
 			<UserMessageAttachments />
 			<div className="aui-user-message-content-wrapper relative col-start-2 w-fit max-w-full min-w-0 justify-self-end pb-7">
-				<div className="aui-user-message-content text-foreground bg-pane-raised rounded-xl px-4 py-2 text-sm wrap-break-word whitespace-pre-wrap empty:hidden">
+				<div className="aui-user-message-content text-foreground rounded-xl [background-color:light-dark(#dff2ff,#23364a)] px-4 py-2 text-sm wrap-break-word whitespace-pre-wrap empty:hidden">
 					<MessagePrimitive.Parts />
 				</div>
 				<UserActionBar />

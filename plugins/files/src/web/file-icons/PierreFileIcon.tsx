@@ -102,6 +102,7 @@ export function PierreFileIcon({
 }) {
 	useInsertionEffect(ensurePierreIconSprite, []);
 	const icon = iconResolver.resolveIcon("file-tree-icon-file", path);
+	const defaultColor = ICON_COLORS[icon.token ?? icon.name] ?? ICON_COLORS.default;
 
 	return (
 		<svg
@@ -109,7 +110,7 @@ export function PierreFileIcon({
 			className={cn("shrink-0", className)}
 			data-icon-token={icon.token}
 			data-pierre-file-icon={icon.name}
-			style={{ color: ICON_COLORS[icon.token ?? icon.name] ?? ICON_COLORS.default }}
+			style={{ color: `var(--pierre-file-icon-color, ${defaultColor})` }}
 			viewBox={icon.viewBox ?? "0 0 16 16"}
 		>
 			<use href={`#${icon.name}`} />

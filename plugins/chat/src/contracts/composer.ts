@@ -201,13 +201,15 @@ export const composerActionSlotSchema = z.enum([
 	"toolbar",
 	"toolbar-end",
 	"footer",
+	"footer-end",
 	"draft-footer",
 ]);
 /**
  * - `toolbar`: the composer's left controls (attach, pickers).
  * - `toolbar-end`: before send (approvals).
- * - `footer`: the strip under a chat's composer in a work session (branch),
+ * - `footer`: the left side under a chat's composer in a work session (branch),
  *   from before its first message.
+ * - `footer-end`: the right side, next to context usage (compaction).
  * - `draft-footer`: the strip under the New Session page's composer, before
  *   there is a work session (a warning about the workspace).
  */

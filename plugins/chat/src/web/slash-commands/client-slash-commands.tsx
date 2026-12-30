@@ -83,41 +83,48 @@ function toCommandSelection(selection: PromptSelection): ClientSlashCommandConte
 	};
 }
 
+type ClientSlashRunOptions = {
+	readonly clearAttachments?: boolean;
+	readonly preserveDraft?: boolean;
+};
+
 /**
  * Runs a placed command by its placement's key, with the composer's context
- * as it is at that moment: clears the composer's text (and, for a typed
- * send, its attachments), then executes the placement's `kernel/command`
- * with the `ClientSlashCommandContext` as its argument. A command that fails
- * here is reported in a toast rather than breaking the composer; one main
- * forwards to another window reports its failure there.
+ * as it is at that moment. Slash invocations consume the composer's text (and,
+ * for a typed send, its attachments); a separate control can keep the draft.
+ * The command's promise settles after reporting any failure in a toast.
  */
 export function useRunClientSlashCommand(): (
 	key: string,
-	options?: { readonly clearAttachments?: boolean },
-) => void {
+	options?: ClientSlashRunOptions,
+) => Promise<void> {
 	const aui = useAui();
 	const kernel = useKernel();
 	const composer = useComposerContext();
 	const getSelection = useContext(SelectionContext);
 	const placements = useExtensions(ClientSlashCommand);
 
-	return useStableCallback((key: string, options?: { readonly clearAttachments?: boolean }) => {
+	return useStableCallback(async (key: string, options?: ClientSlashRunOptions) => {
 		const placement = placements.find((entry) => entry.key === key);
 		if (!placement) return;
 		const { command, name } = placement.metadata;
-		aui.composer.setText("");
-		if (options?.clearAttachments) void aui.composer.clearAttachments().catch(() => undefined);
+		if (!options?.preserveDraft) {
+			aui.composer.setText("");
+			if (options?.clearAttachments) void aui.composer.clearAttachments().catch(() => undefined);
+		}
 		const context: ClientSlashCommandContext = {
 			...composer,
 			selection: toCommandSelection(getSelection?.() ?? {}),
 			running: aui.thread.getState().isRunning,
 		};
-		kernel.commands.execute(command, context).catch((error: unknown) => {
+		try {
+			await kernel.commands.execute(command, context);
+		} catch (error) {
 			console.error(`[kilo.chat] /${name} failed`, error);
 			toast.error(`/${name} failed`, {
 				description: error instanceof Error ? error.message : undefined,
 			});
-		});
+		}
 	});
 }
 
@@ -139,7 +146,7 @@ export function useRunTypedClientSlashCommand(
 		if (!draft) return false;
 		const target = resolveTypedSlash(draft.command, commands);
 		if (target?.kind !== "client") return false;
-		run(target.key, { clearAttachments: true });
+		void run(target.key, { clearAttachments: true });
 		return true;
 	});
 }

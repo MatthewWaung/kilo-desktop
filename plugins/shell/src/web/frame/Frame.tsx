@@ -153,7 +153,7 @@ export function Frame({ children }: { readonly children: ReactNode }) {
 		<SidebarProvider
 			hoverReveal
 			keyboardShortcut={false}
-			className="app-shell-glass h-svh min-h-0 [--shell-top-gutter:--spacing(2)] has-[[data-shell-canvas]:not([hidden]_*)]:[--shell-top-gutter:--spacing(1)]"
+			className="app-shell-glass h-svh min-h-0 [--shell-top-gutter:--spacing(2)] has-[[data-shell-canvas]:not([hidden]_*)]:[--shell-top-gutter:--spacing(0.75)]"
 			style={style}
 		>
 			<SidebarToggleBridge />

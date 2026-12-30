@@ -165,7 +165,7 @@ describe("ElectronWindow theme chrome", () => {
 		expect(createdWindows[0]?.options.titleBarOverlay).toMatchObject({
 			color: TRANSPARENT_WINDOW_BACKGROUND,
 			symbolColor: "#d4d4d4",
-			height: 36,
+			height: 40,
 		});
 	});
 

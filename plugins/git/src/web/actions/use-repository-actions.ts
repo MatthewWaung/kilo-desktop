@@ -138,12 +138,19 @@ export function useRepositoryActions(
 
 	const statusRead = useQuery(statusQuery(repository, directory));
 	const typeRead = useQuery(repositoryTypeQuery(repository, directory));
+	const repositoryReady = repository !== null && typeRead.data?.kind === "regular";
 	const branchesRead = useQuery({
 		...branchesQuery(repository, directory),
-		enabled: repository !== null && typeRead.data?.kind === "regular",
+		enabled: repositoryReady,
 	});
-	const originRead = useQuery(originUrlQuery(repository, directory));
-	const statsRead = useQuery(workingTreeStatsQuery(repository, directory));
+	const originRead = useQuery({
+		...originUrlQuery(repository, directory),
+		enabled: repositoryReady,
+	});
+	const statsRead = useQuery({
+		...workingTreeStatsQuery(repository, directory),
+		enabled: repositoryReady,
+	});
 	const status = statusRead.data;
 	const checkedOut = status
 		? { branch: status.currentBranch, observedAt: statusRead.dataUpdatedAt }
@@ -193,14 +200,14 @@ export function useRepositoryActions(
 		refreshPullRequest();
 	};
 	function refreshRemote() {
-		if (repository) fetchRemote(repository, directory);
+		if (repositoryReady) fetchRemote(repository, directory);
 	}
 
 	// Fetch once when this repository is shown, not on every status render.
 	const fetchRemoteOnShow = useEffectEvent(fetchRemote);
 	useEffect(() => {
-		if (repository) fetchRemoteOnShow(repository, directory);
-	}, [directory, repository]);
+		if (repositoryReady) fetchRemoteOnShow(repository, directory);
+	}, [directory, repository, repositoryReady]);
 
 	/**
 	 * Runs a multi-step action. Commit and push failures (including hook

@@ -7,6 +7,7 @@ import type {
 	ComposerActionImplementation,
 	ComposerActionStateProps,
 } from "../../contracts";
+import { compactContextAction } from "../compaction/compact-context-action";
 import { agentAction } from "../selection/kilo-agent-selector";
 import { chatOnlyModelAction } from "../selection/chat-only-model-badge";
 import { approvalAction } from "../selection/kilo-approval-selector";
@@ -55,6 +56,7 @@ export const BUILTIN_COMPOSER_ACTIONS: Readonly<Record<string, ComposerActionImp
 	model: { kind: "popover", Trigger: KiloModelTrigger, Content: KiloModelSelectorContent },
 	"chat-only-model": chatOnlyModelAction,
 	approval: approvalAction,
+	"compact-context": compactContextAction,
 	"unavailable-folders": unavailableFoldersFooterAction,
 	"unavailable-folders-draft": unavailableFoldersDraftAction,
 };

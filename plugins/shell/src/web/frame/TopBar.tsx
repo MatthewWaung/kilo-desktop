@@ -1,7 +1,7 @@
 import { motion, useTransform } from "motion/react";
 
 import type { Contribution } from "@kilo-desktop/kernel";
-import { RenderContribution } from "@kilo-desktop/kernel/web";
+import { RenderContribution, useContextKey } from "@kilo-desktop/kernel/web";
 import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { SidebarTrigger, useSidebar } from "@kilo-desktop/ui/components/sidebar";
 
@@ -44,6 +44,7 @@ export function TopBar({
 	readonly empty: boolean;
 }) {
 	const { open, progress } = useSidebar();
+	const windows = useContextKey("kernel/windows");
 	// While collapsed, clear the fixed toggle cluster; the bar's own pl-5.5 covers part of it.
 	const contentMarginLeft = useTransform(
 		progress,
@@ -60,7 +61,9 @@ export function TopBar({
 		>
 			<SidebarToggle open={open} />
 			<motion.div
-				className="drag-region flex h-full min-w-0 flex-1 items-center gap-2"
+				// Optically center the title and actions in the Windows chrome above the pane.
+				className="drag-region flex h-full min-w-0 flex-1 items-center gap-2 data-windows:pt-1"
+				data-windows={(windows && !empty) || undefined}
 				style={{ marginLeft: contentMarginLeft }}
 			>
 				<div className="flex min-w-0 flex-1 items-center gap-1">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useState, type ComponentProps } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@kilo-desktop/ui/components/popover";
 import { Progress } from "@kilo-desktop/ui/components/progress";
@@ -11,6 +11,7 @@ import {
 	formatCompactCount,
 	type ComposerContextUsage,
 	type ComposerTokenUsage,
+	type ModelTokenUsage,
 } from "./session-model-usage";
 import { clamp, pct } from "./range";
 import { ghostButton } from "./surfaces";
@@ -25,19 +26,23 @@ const TOKEN_STATS = [
 	{ key: "cacheWrite", label: "Cache write" },
 ] as const;
 
+const MODEL_DOT_COLORS = [
+	"bg-blue-500 dark:bg-blue-400",
+	"bg-blue-500/55 dark:bg-blue-400/55",
+	"bg-foreground/25",
+] as const;
+
 export function ComposerContext({
 	usage,
 	tokens,
+	modelUsage,
 	className,
-	children,
-	rail,
 	onClick,
 	...props
-}: ComponentProps<"button"> & {
+}: Omit<ComponentProps<"button">, "children"> & {
 	usage: ComposerContextUsage;
 	tokens: ComposerTokenUsage;
-	children?: ReactNode;
-	rail?: ReactNode;
+	modelUsage: readonly ModelTokenUsage[];
 }) {
 	const used = usage.used;
 	const fraction = usage.total === 0 ? 0 : used / usage.total;
@@ -54,10 +59,10 @@ export function ComposerContext({
 						type="button"
 						aria-label="Context usage"
 						data-slot="composer-context"
+						data-qa-id="kilo-composer-context"
 						className={cn(
 							ghostButton,
-							"relative inline-flex max-w-full",
-							rail ? "h-7 w-fit shrink-0 gap-2.5 rounded-md px-2.5 py-1 text-xs" : "size-8",
+							"relative inline-flex h-7 w-fit max-w-full shrink-0 gap-1 rounded-md px-2.5 py-1 text-xs",
 							warn && "text-destructive",
 							className,
 						)}
@@ -75,7 +80,6 @@ export function ComposerContext({
 					/>
 				}
 			>
-				{rail}
 				<svg viewBox="0 0 16 16" className="size-4 shrink-0 -rotate-90" aria-hidden>
 					<circle
 						cx="8"
@@ -97,10 +101,10 @@ export function ComposerContext({
 						strokeDashoffset={circumference * (1 - clamp(fraction, 0, 1))}
 					/>
 				</svg>
-				{rail && usage.total > 0 ? (
+				{usage.total > 0 ? (
 					<span
 						data-qa-id="kilo-composer-context-percent"
-						className={cn("-ml-1.5 tracking-tight tabular-nums", !warn && "text-foreground/70")}
+						className={cn("tracking-tight tabular-nums", !warn && "text-foreground/70")}
 					>
 						{Math.round(fill)}%
 					</span>
@@ -110,7 +114,7 @@ export function ComposerContext({
 				data-qa-id="kilo-composer-context-popover"
 				side="top"
 				align="end"
-				className={cn("data-closed:hidden flex flex-col gap-3", children ? "w-80" : "w-64")}
+				className="flex w-80 flex-col gap-3 data-closed:hidden"
 			>
 				<div className="flex flex-col gap-2">
 					<p className="font-medium">Context</p>
@@ -144,10 +148,30 @@ export function ComposerContext({
 						))}
 					</div>
 				</div>
-				{children ? (
+				{modelUsage.length > 0 ? (
 					<>
 						<Separator />
-						{children}
+						<div className="flex flex-col gap-1.5">
+							{modelUsage.map((line, index) => (
+								<div
+									key={line.id}
+									className="text-muted-foreground flex items-center gap-2.5 text-xs"
+								>
+									<span
+										aria-hidden
+										className={cn(
+											"size-1.5 shrink-0 rounded-full",
+											MODEL_DOT_COLORS[index] ?? MODEL_DOT_COLORS[2],
+										)}
+									/>
+									<span className="text-foreground min-w-0 flex-1 truncate">{line.model}</span>
+									<span className="shrink-0 tabular-nums">
+										{(line.inputTokens / 1000).toFixed(1)}k in ·{" "}
+										{(line.outputTokens / 1000).toFixed(1)}k out
+									</span>
+								</div>
+							))}
+						</div>
 					</>
 				) : null}
 			</PopoverContent>

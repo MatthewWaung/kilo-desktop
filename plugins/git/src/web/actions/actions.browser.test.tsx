@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 
@@ -334,13 +335,21 @@ describe("the open work session's repository actions", () => {
 		expect(host.calls("push")).toEqual([]);
 	});
 
-	it("never probe branches outside a repository", async () => {
+	it("skip repository-only reads and fetches for an ordinary folder, even on refocus", async () => {
 		const { host } = await renderActions(
 			repository({ repositoryType: () => ({ kind: "missing" as const }), status: () => null }),
 		);
 
 		await vi.waitFor(() => expect(host.calls("repositoryType")).not.toEqual([]), WAIT);
-		expect(host.calls("branches")).toEqual([]);
+		await act(async () => {
+			await host.main.flush();
+			window.dispatchEvent(new Event("focus"));
+			await host.main.flush();
+		});
+
+		for (const method of ["branches", "originUrl", "workingTreeStats", "fetch"]) {
+			expect(host.calls(method), method).toEqual([]);
+		}
 		expect(primary().query()).toBeNull();
 	});
 

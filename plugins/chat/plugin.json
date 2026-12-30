@@ -356,6 +356,12 @@
 					"priority": 200
 				},
 				{
+					"id": "compact-context",
+					"slot": "footer-end",
+					"kind": "action",
+					"title": "Compact context"
+				},
+				{
 					"id": "unavailable-folders-draft",
 					"slot": "draft-footer",
 					"kind": "view",

@@ -231,15 +231,12 @@ const ConversationMapTick = memo(function ConversationMapTick({
 		>
 			<span
 				className={cn(
-					"w-[7px] rounded-full transition-[width,height,background-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+					"aspect-square h-full max-h-1.5 rounded-full transition-colors duration-200 motion-reduce:transition-none",
 					current
-						? "bg-foreground/90 h-[3px] group-focus-within/rail:w-5 group-hover/rail:w-5"
+						? "bg-foreground/90"
 						: cn(
-								"group-hover:bg-foreground/70 group-focus-visible:bg-foreground/70 h-0.5",
-								"group-hover:w-6! group-focus-visible:w-6!",
-								onScreen
-									? "bg-foreground/50 group-focus-within/rail:w-4 group-hover/rail:w-4"
-									: "bg-foreground/15",
+								"group-hover:bg-foreground/70 group-focus-visible:bg-foreground/70",
+								onScreen ? "bg-foreground/50" : "bg-foreground/15",
 							),
 				)}
 			/>

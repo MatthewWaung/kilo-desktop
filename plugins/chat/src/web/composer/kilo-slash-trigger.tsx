@@ -60,7 +60,7 @@ function noop(): void {}
 
 function executableSlashCommands(
 	commands: readonly SlashMenuCommand[],
-	runClientCommand: (key: string) => void,
+	runClientCommand: (key: string) => Promise<void>,
 ): Unstable_SlashCommand[] {
 	return commands.map((command) => {
 		const { clientKey } = command;
@@ -69,7 +69,7 @@ function executableSlashCommands(
 			label: command.label,
 			...(command.description ? { description: command.description } : {}),
 			icon: command.category,
-			execute: clientKey ? () => runClientCommand(clientKey) : noop,
+			execute: clientKey ? () => void runClientCommand(clientKey) : noop,
 		};
 	});
 }

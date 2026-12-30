@@ -11,7 +11,6 @@ import { createPortal } from "react-dom";
 
 import { useContextKey } from "@kilo-desktop/kernel/web";
 import { useFindScopeOpen } from "@kilo-desktop/ui/components/find-bar";
-import { menuSurface } from "@kilo-desktop/ui/lib/menu-styles";
 import { cn } from "@kilo-desktop/ui/lib/utils";
 
 import { ComposerHeader } from "../checkpoints/composer-header";
@@ -331,11 +330,7 @@ const ThreadScrollToBottom: FC = () => {
 		<TooltipIconButton
 			tooltip="Scroll to bottom"
 			variant="ghost"
-			className={cn(
-				"aui-thread-scroll-to-bottom absolute -top-12 z-10 self-center p-4 disabled:invisible",
-				menuSurface,
-				"rounded-full hover:bg-popover hover:text-popover-foreground supports-backdrop-filter:hover:bg-popover/90",
-			)}
+			className="aui-thread-scroll-to-bottom border-border bg-popover text-popover-foreground hover:bg-muted hover:text-popover-foreground absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
 			data-qa-id="chat-scroll-to-bottom"
 			disabled={isAtBottom}
 			onClick={() => scrollToBottom({ behavior: scrollToBottomBehavior(viewport) })}

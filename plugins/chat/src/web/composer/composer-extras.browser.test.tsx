@@ -137,7 +137,7 @@ describe("Enter while the agent works", () => {
 });
 
 describe("the footer", () => {
-	it("shows where a chat works and its context usage", async () => {
+	it("shows where a chat works and its context usage without footer metrics or costs", async () => {
 		const server = serverWithChat(0.42);
 		await renderChat({
 			server,
@@ -145,9 +145,28 @@ describe("the footer", () => {
 			chats: [chatSummary("ses_a")],
 		});
 
-		await expect.element(page.getByTestId("kilo-composer-session-mode")).toHaveTextContent("Local");
-		await page.getByRole("button", { name: "Context usage" }).click();
-		await expect.element(page.getByTestId("kilo-composer-context-popover")).toBeVisible();
+		const footer = page.getByTestId("kilo-composer-footer");
+		await expect
+			.element(footer.getByTestId("kilo-composer-session-mode"))
+			.toHaveTextContent("Local");
+		const trigger = footer.getByTestId("kilo-composer-context");
+		await expect.element(trigger).toBeVisible();
+		await expect
+			.element(footer.getByTestId("kilo-composer-footer-tokens-in"))
+			.not.toBeInTheDocument();
+		await expect
+			.element(footer.getByTestId("kilo-composer-footer-tokens-out"))
+			.not.toBeInTheDocument();
+		await expect.element(footer.getByTestId("kilo-composer-footer-cost")).not.toBeInTheDocument();
+		await trigger.click();
+
+		const popover = page.getByTestId("kilo-composer-context-popover");
+		await expect.element(popover.getByRole("progressbar", { name: "Context used" })).toBeVisible();
+		await expect.element(popover.getByText("Token usage")).toBeVisible();
+		await expect.element(popover.getByText("1.2K", { exact: true })).toBeVisible();
+		await expect.element(popover.getByText("session", { exact: true })).not.toBeInTheDocument();
+		await expect.element(popover.getByText("last turn", { exact: true })).not.toBeInTheDocument();
+		expect(popover.element().textContent).not.toMatch(/\$\d/);
 	});
 
 	it("sits below the composer, leaving its bottom edge uncovered", async () => {
@@ -197,9 +216,8 @@ describe("a new chat's footer", () => {
 		await expect
 			.element(footer.getByTestId("kilo-composer-session-mode"))
 			.toHaveTextContent("fix-login");
-		await expect.element(footer.getByTestId("kilo-composer-footer-cost")).not.toBeInTheDocument();
 		await expect
-			.element(page.getByRole("button", { name: "Context usage" }))
+			.element(footer.getByRole("button", { name: "Context usage" }))
 			.not.toBeInTheDocument();
 	});
 

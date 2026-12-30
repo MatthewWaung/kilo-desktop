@@ -171,11 +171,12 @@ function SyncButton({ children }: ComposerActionStateProps<ComposerActionButton>
 `context` has `workSessionId` (null on the New Session
 page, where the first send creates the work session), `chatId` (null for a
 draft), `directory`, `workspaceId` and `workspaceFolders`. Slots: `toolbar`,
-`toolbar-end` (before send), `footer` (under a chat's composer in a work
-session, from before its first message) and `draft-footer` (under the New
-Session page's composer, before there is a work session). Actions are
-ordered by priority, highest first; kilo.chat's attach, agent, model and
-approval controls come through the point too.
+`toolbar-end` (before send), `footer` (left side under a chat's composer in
+a work session, from before its first message), `footer-end` (next to context
+usage) and `draft-footer` (under the New Session page's composer, before
+there is a work session). Actions are ordered by priority, highest first;
+kilo.chat's attach, agent, model, approval and compact controls come through
+the point too.
 
 ### Mentions (`kilo.chat/composer-mention`)
 

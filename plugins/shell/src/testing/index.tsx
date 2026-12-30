@@ -46,6 +46,8 @@ export interface GuestPlugin {
 export interface ShellHostOptions {
 	/** Sets the `kernel/desktop` key (desktop-only sections and onboarding show). */
 	readonly desktop?: boolean;
+	/** Sets the platform context keys, for native chrome differences. */
+	readonly platform?: MainKernelHost["platform"];
 	/**
 	 * The kilo.core stand-in: its real manifest and contracts, with a main
 	 * entry that runs this function. Provide the `kilo.core/*` domain objects
@@ -159,6 +161,7 @@ export async function renderShell(
 	} = await createTestKernelPair({
 		host: createTestHost({
 			desktop: options.desktop ?? false,
+			...(options.platform ? { platform: options.platform } : {}),
 			...(options.flags ? { flagOverrides: options.flags } : {}),
 			...(options.windows ? { windows: options.windows } : {}),
 			...(options.plugins ? { plugins: options.plugins } : {}),

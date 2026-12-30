@@ -156,6 +156,8 @@ export const PaneTabStrip: FC<{
 						className: cn(
 							"group/pane-tab relative flex h-7 w-56 shrink-0 overflow-hidden rounded-md",
 							PANE_TAB_TONE_CLASS_NAME[tone],
+							pane.kind === "agent" &&
+								(tone === "focused" ? "bg-muted/70" : tone === "selected" && "bg-muted/50"),
 							poppedOut && "border border-dashed border-info/70",
 						),
 						"data-pane-kind": pane.kind,

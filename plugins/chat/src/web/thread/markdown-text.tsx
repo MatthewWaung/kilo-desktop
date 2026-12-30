@@ -56,7 +56,7 @@ const MarkdownTextImpl = () => {
 	return (
 		<MarkdownTextPrimitive
 			remarkPlugins={remarkPlugins}
-			className="aui-md text-sm"
+			className="aui-md chat-markdown text-sm"
 			components={renderer.components}
 			componentsByLanguage={componentsByLanguage}
 			urlTransform={chatUrlTransform}
@@ -164,7 +164,7 @@ const markdownComponents = memoizeMarkdownComponents({
 	pre: ({ className, ...props }) => (
 		<pre
 			className={cn(
-				"aui-md-pre border-border-subtle bg-muted/30 overflow-x-auto rounded-t-none rounded-b-xl border border-t-0 p-3.5 text-sm leading-relaxed",
+				"aui-md-pre border-border-subtle bg-muted/50 overflow-x-auto rounded-t-none rounded-b-xl border border-t-0 p-3.5 text-sm leading-relaxed",
 				className,
 			)}
 			{...props}
@@ -175,8 +175,7 @@ const markdownComponents = memoizeMarkdownComponents({
 		return (
 			<code
 				className={cn(
-					!isCodeBlock &&
-						"aui-md-inline-code bg-muted rounded-md px-1.5 py-0.5 font-mono text-[0.85em]",
+					!isCodeBlock && "aui-md-inline-code rounded-md px-1.5 py-0.5 font-mono text-[0.85em]",
 					className,
 				)}
 				{...props}
