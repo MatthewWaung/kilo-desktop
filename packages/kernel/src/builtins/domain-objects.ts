@@ -434,6 +434,29 @@ export const KernelDialogs = defineDomainObject({
 	},
 });
 
+/** Reads only the files confirmed in the host's native picker. */
+export const KernelFilePicker = defineDomainObject({
+	id: "kernel/file-picker",
+	home: "main",
+	description: "Reads files explicitly selected in the native file picker.",
+	permission: "file-picker",
+	state: z.object({}),
+	methods: {
+		pick: method(
+			z.object({
+				extensions: z
+					.array(z.string().regex(/^[a-z0-9]+$/i))
+					.max(128)
+					.optional(),
+			}),
+			z.object({
+				files: z.array(z.object({ name: z.string(), base64: z.string() })),
+				skipped: z.number().int().nonnegative(),
+			}),
+		),
+	},
+});
+
 export const KernelClipboard = defineDomainObject({
 	id: "kernel/clipboard",
 	home: "main",
@@ -690,6 +713,7 @@ export const KERNEL_DOMAIN_OBJECTS = [
 	KernelKeybindings,
 	KernelNativeTheme,
 	KernelDialogs,
+	KernelFilePicker,
 	KernelClipboard,
 	KernelOs,
 	KernelTrash,

@@ -484,6 +484,16 @@ For controls beside chat context usage, use the existing
 `kilo.chat/composer-action` point's `footer-end` slot. This can also host
 context-related controls from other plugins, such as a context inspector.
 
+Chat owns the shared presentation of draft and sent attachments. Document
+cards use the attachment filename and media type; their labels describe the
+file, not what the transport supports. On installed Windows builds, the built-in
+attach action uses the host's `kernel/file-picker` capability. Its starting
+folder (`To Import` at the installation root) is not a workspace grant; only
+confirmed selections are read. Other hosts keep the browser picker.
+A future plugin that contributes a custom file preview (such as an Excel or
+notebook preview) may need an
+attachment renderer extension; simple type icons don't need one.
+
 | Owner                | Candidate extension point    | Kind | Status | What it extends                                                                       | Would contribute                                                                      |
 | -------------------- | ---------------------------- | ---- | ------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `kilo.chat`          | `composer-context`           | A    | Next   | Removable context chips from what the person is looking at                            | files (open file, selection); browser (current page); terminal (last failed command)  |
@@ -572,6 +582,10 @@ The default Kilo palette shares a bottom-to-top soft straw-yellow → pale green
 The chat's footer compaction action shares the `/compact` command and the
 pane's model. Unlike a slash invocation, it leaves draft text and attachments
 untouched.
+
+The installed Windows chat attachment picker starts outside the versioned app
+folder so the default survives updates. The directory is not app-managed storage
+for chat history or a workspace.
 
 **Open decisions**
 
@@ -747,6 +761,7 @@ ones, are gone. Names are today's.
 | 98 | `kilo.work-sessions` provisions a normal workspace in a dedicated app-managed folder once, after workspace adoption and origin import. It stores the selection in `Workspaces`, and `WorkSessionsWindow` uses it only when it has no saved focus. New sessions reuse the existing workspace placement and pane contributions. |
 | 99 | The All workspaces directory is owned by `kilo.work-sessions` within its `kilo.shell/left-sidebar` contribution. It reads `Workspaces`, keeps parent and folder disclosure state local to the view, and reuses the existing add-workspace command and `workspace-source` contributions. `WorkSessionsWindow` still owns session filtering; directory membership does not depend on that filter. No new contract is needed. |
 | 100 | Chat mode is a composer preference; approval is a per-chat policy. New chats composed by a person start with Auto, and unscoped chats keep the legacy fallback. Chat creation by agents or imports does not grant Auto. |
+| 101 | Native attachment selection uses a dedicated host permission, separate from path-only dialogs. The caller cannot supply a file path; the host reads only the confirmed selection, and the starting directory grants no workspace access. |
 
 ---
 

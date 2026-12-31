@@ -231,6 +231,49 @@ describe("the transcript", () => {
 		await expect.element(page.getByTestId("kilo-turn-work-toggle")).toBeVisible();
 	});
 
+	it("identifies document attachments in a saved conversation and reveals the full filename", async () => {
+		const sent = userMessage("ses_a", "msg_1", "Review these files");
+		const longName = "Quarterly expense reconciliation for the finance team.DOCX";
+		await showChat([
+			{
+				...sent,
+				parts: [
+					...sent.parts,
+					...[longName, "Summary.pptx", "Expenses.xlsx"].map((filename, index) => ({
+						id: `msg_1_f${index}`,
+						sessionID: "ses_a",
+						messageID: "msg_1",
+						type: "file" as const,
+						mime: "application/octet-stream",
+						filename,
+						url: "data:application/octet-stream;base64,AA==",
+					})),
+				],
+			},
+		]);
+
+		const tiles = page.getByTestId("chat-attachment-tile");
+		const word = tiles.filter({ hasText: "Word" });
+		await expect.element(word.getByText(".DOCX", { exact: true })).toBeVisible();
+		await expect
+			.element(tiles.filter({ hasText: "PowerPoint" }).getByTestId("chat-attachment-filename"))
+			.toHaveTextContent("Summary.pptx");
+		await expect
+			.element(tiles.filter({ hasText: "Excel" }).getByTestId("chat-attachment-filename"))
+			.toHaveTextContent("Expenses.xlsx");
+
+		const details = page.getByTestId("chat-attachment-details");
+		await word.hover();
+		await expect.element(details).toHaveTextContent(longName);
+
+		await word.click();
+		await expect.element(details).toBeVisible();
+		await userEvent.keyboard("{Escape}");
+		await expect.element(details).not.toBeInTheDocument();
+		await userEvent.keyboard("{Enter}");
+		await expect.element(details).toHaveTextContent(longName);
+	});
+
 	it("shows a sent image", async () => {
 		const sent = userMessage("ses_a", "msg_1", "Look");
 		await showChat([

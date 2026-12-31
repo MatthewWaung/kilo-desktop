@@ -67,10 +67,44 @@ describe("attachments", () => {
 		expect(click).toHaveBeenCalled();
 		const transfer = new DataTransfer();
 		transfer.items.add(new File(["# Notes"], "notes.md", { type: "text/markdown" }));
+		transfer.items.add(new File(["%PDF-1.4"], "invoice.pdf", { type: "application/pdf" }));
+		transfer.items.add(new File(["Plain notes"], "readme.txt", { type: "text/plain" }));
 		picker.files = transfer.files;
 		picker.dispatchEvent(new Event("change"));
 
-		await expect.element(page.getByRole("button", { name: "Remove file" })).toBeInTheDocument();
+		const tiles = page.getByTestId("chat-attachment-tile");
+		const markdown = tiles.filter({ hasText: "notes.md" });
+		const pdf = tiles.filter({ hasText: "invoice.pdf" });
+		const text = tiles.filter({ hasText: "readme.txt" });
+		await expect.element(markdown.getByRole("img", { name: "Markdown" })).toHaveTextContent("M");
+		await expect.element(pdf.getByRole("img", { name: "PDF" })).toHaveTextContent("PDF");
+		await expect.element(text.getByRole("img", { name: "Text" })).toHaveTextContent("T");
+		await expect.element(markdown.getByText("Markdown", { exact: true })).not.toBeInTheDocument();
+		await expect.element(text.getByText("Text", { exact: true })).not.toBeInTheDocument();
+		await expect.element(page.getByRole("button", { name: "Remove file" })).toHaveLength(3);
+		expect(document.querySelector('input[type="file"]')).toBeNull();
+	});
+
+	it("adds files from the desktop picker without opening a browser selector", async () => {
+		const pickFiles = vi.fn(() => ({
+			files: [
+				{ name: "invoice.pdf", base64: btoa("%PDF-1.4") },
+				{ name: "notes.md", base64: btoa("# Notes") },
+			],
+			skipped: 0,
+		}));
+		await renderChat({ pickFiles });
+		await page.getByTestId("kilo-composer-action-attach").click();
+		await expect
+			.element(page.getByTestId("chat-attachment-filename").filter({ hasText: "invoice.pdf" }))
+			.toBeVisible();
+		await expect
+			.element(page.getByTestId("chat-attachment-filename").filter({ hasText: "notes.md" }))
+			.toBeVisible();
+		expect(pickFiles).toHaveBeenCalledWith(
+			{ extensions: expect.arrayContaining(["pdf", "png", "csv", "md"]) },
+			expect.anything(),
+		);
 		expect(document.querySelector('input[type="file"]')).toBeNull();
 	});
 

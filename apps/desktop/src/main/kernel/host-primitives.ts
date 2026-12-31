@@ -7,6 +7,7 @@ import {
 	KernelDataCollection,
 	KernelDialogs,
 	KernelError,
+	KernelFilePicker,
 	KernelKeybindings,
 	KernelKeychain,
 	KernelNativeTheme,
@@ -18,6 +19,8 @@ import {
 	type PluginSdk,
 } from "@kilo-desktop/kernel";
 
+import { readPickedFiles } from "./file-picker.js";
+
 type ThemeSource = "system" | "light" | "dark";
 type UpdaterActionResult = { readonly accepted: boolean; readonly state: unknown };
 type ChromeColors = { readonly background: string; readonly foreground: string };
@@ -26,6 +29,7 @@ export type NativeChrome = { readonly light: ChromeColors; readonly dark: Chrome
 /** The Electron capabilities the host primitives are built on, injected so they can be tested. */
 export interface HostPrimitiveDeps {
 	readonly focusedWindow: () => BrowserWindow | undefined;
+	readonly filePickerStartDirectory?: () => string | undefined | Promise<string | undefined>;
 	readonly dialog: {
 		showOpenDialog(
 			window: BrowserWindow | undefined,
@@ -136,6 +140,32 @@ export function provideHostPrimitives(kernelSdk: PluginSdk, deps: HostPrimitiveD
 			},
 		},
 	}));
+
+	const filePickerStartDirectory = deps.filePickerStartDirectory;
+	if (filePickerStartDirectory) {
+		kernelSdk.domainObjects.provide(KernelFilePicker, () => ({
+			initialState: {},
+			methods: {
+				pick: async ({ extensions }) => {
+					const window = deps.focusedWindow();
+					const defaultPath = await filePickerStartDirectory();
+					const result = await deps.dialog.showOpenDialog(window, {
+						...(defaultPath ? { defaultPath } : {}),
+						properties: ["openFile", "multiSelections"],
+						...(extensions?.length
+							? {
+									filters: [
+										{ name: "Supported files", extensions },
+										{ name: "All files", extensions: ["*"] },
+									],
+								}
+							: {}),
+					});
+					return readPickedFiles(result.canceled ? [] : result.filePaths);
+				},
+			},
+		}));
+	}
 
 	kernelSdk.domainObjects.provide(KernelClipboard, () => ({
 		initialState: {},

@@ -1,3 +1,7 @@
+import { lstat, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({}));
@@ -6,6 +10,7 @@ import {
 	KernelAppMenu,
 	KernelClipboard,
 	KernelDialogs,
+	KernelFilePicker,
 	KernelDataCollection,
 	KernelKeychain,
 	KernelNativeTheme,
@@ -17,6 +22,7 @@ import {
 import { createMainKernel } from "@kilo-desktop/kernel/main";
 import { createTestHost, createTestKernelPair, testPlugin } from "@kilo-desktop/kernel/testing";
 
+import { windowsImportDirectory } from "./file-picker.js";
 import { provideHostPrimitives, type HostPrimitiveDeps } from "./host-primitives.js";
 
 /** Consent saved like PreferencesStore: listeners hear effective consent; a build can force it off. */
@@ -110,6 +116,7 @@ async function boot(hostDeps: HostPrimitiveDeps) {
 							"updater",
 							"data-collection",
 							"dialogs",
+							"file-picker",
 							"notifications",
 						],
 					},
@@ -194,6 +201,43 @@ describe("host primitives", () => {
 		expect(hostDeps.dialog.showOpenDialog).toHaveBeenLastCalledWith(window, {
 			properties: ["openFile"],
 		});
+	});
+
+	it("picks explicit attachments starting in the host's import folder", async () => {
+		const root = await mkdtemp(path.join(tmpdir(), "kilo-picker-"));
+		const initial = path.join(root, "To Import");
+		const selected = path.join(root, "summary.csv");
+		const executable = path.join(root, "app-1.0.4", "Kilo.exe");
+		const hostDeps = deps({ filePickerStartDirectory: () => windowsImportDirectory(executable) });
+		vi.mocked(hostDeps.dialog.showOpenDialog)
+			.mockResolvedValueOnce({ canceled: false, filePaths: [selected] })
+			.mockResolvedValueOnce({ canceled: true, filePaths: [path.join(root, "missing")] });
+		const kernel = await boot(hostDeps);
+		try {
+			await writeFile(selected, "a,b");
+			const picker = kernel.sdkFor("acme.trusted").domainObjects.get(KernelFilePicker)!;
+			await expect(picker.methods.pick({ extensions: ["csv"] })).resolves.toEqual({
+				files: [{ name: "summary.csv", base64: "YSxi" }],
+				skipped: 0,
+			});
+			expect(hostDeps.dialog.showOpenDialog).toHaveBeenCalledWith(undefined, {
+				defaultPath: initial,
+				properties: ["openFile", "multiSelections"],
+				filters: [
+					{ name: "Supported files", extensions: ["csv"] },
+					{ name: "All files", extensions: ["*"] },
+				],
+			});
+			expect((await lstat(initial)).isDirectory()).toBe(true);
+			await expect(picker.methods.pick({})).resolves.toEqual({ files: [], skipped: 0 });
+			await expect(
+				kernel.sdkFor("acme.plain").domainObjects.get(KernelFilePicker)!.methods.pick({}),
+			).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+			expect(hostDeps.dialog.showOpenDialog).toHaveBeenCalledTimes(2);
+		} finally {
+			await kernel.stop();
+			await rm(root, { recursive: true, force: true });
+		}
 	});
 
 	it("returns a null save path when canceled or when no path is chosen", async () => {

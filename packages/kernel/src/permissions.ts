@@ -7,6 +7,7 @@ export const HOST_PERMISSIONS = [
 	"appearance",
 	"app-menu",
 	"dialogs",
+	"file-picker",
 	"clipboard",
 	"os",
 	"trash",

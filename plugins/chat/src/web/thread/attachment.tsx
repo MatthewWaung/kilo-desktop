@@ -1,5 +1,14 @@
 import { useState, type FC } from "react";
-import { CircleAlertIcon, FileTextIcon, XIcon } from "lucide-react";
+import {
+	CircleAlertIcon,
+	FileIcon,
+	FilePenLineIcon,
+	FileSpreadsheetIcon,
+	FileTextIcon,
+	PresentationIcon,
+	XIcon,
+	type LucideIcon,
+} from "lucide-react";
 import {
 	AttachmentPrimitive,
 	ComposerPrimitive,
@@ -52,6 +61,118 @@ const useAttachmentLightbox = (gallery: boolean) => {
 	return useLightboxItem(input, { gallery });
 };
 
+type DocumentAppearance = { label: string; color: string } & (
+	| { icon: LucideIcon; glyph?: never }
+	| { icon?: never; glyph: string }
+);
+
+const PDF_DOCUMENT = { label: "PDF", glyph: "PDF", color: "text-red-700 dark:text-red-400" };
+
+function documentType(extension: string, contentType?: string): DocumentAppearance {
+	switch (extension) {
+		case ".pdf":
+			return PDF_DOCUMENT;
+		case ".md":
+		case ".markdown":
+			return {
+				label: "Markdown",
+				glyph: "M",
+				color: "text-neutral-700 dark:text-neutral-300",
+			};
+		case ".doc":
+		case ".docx":
+			return { label: "Word", icon: FilePenLineIcon, color: "text-blue-700 dark:text-blue-400" };
+		case ".ppt":
+		case ".pptx":
+			return {
+				label: "PowerPoint",
+				icon: PresentationIcon,
+				color: "text-orange-700 dark:text-orange-400",
+			};
+		case ".xls":
+		case ".xlsx":
+			return {
+				label: "Excel",
+				icon: FileSpreadsheetIcon,
+				color: "text-green-700 dark:text-green-400",
+			};
+		case ".csv":
+		case ".tsv":
+			return {
+				label: extension === ".csv" ? "CSV" : "TSV",
+				icon: FileSpreadsheetIcon,
+				color: "text-muted-foreground",
+			};
+		default:
+			if (contentType === "application/pdf") {
+				return PDF_DOCUMENT;
+			}
+			return contentType?.startsWith("text/")
+				? { label: "Text", glyph: "T", color: "text-muted-foreground" }
+				: { label: "File", icon: FileIcon, color: "text-muted-foreground" };
+	}
+}
+
+function AttachmentDocumentPreview({
+	name,
+	contentType,
+	canRemove,
+}: {
+	name: string;
+	contentType: string | undefined;
+	canRemove: boolean;
+}) {
+	const suffix = /\.[a-z0-9]{1,8}$/i.exec(name);
+	const extension = suffix && suffix.index > 0 ? suffix[0] : "";
+	const stem = extension ? name.slice(0, -extension.length) : name;
+	const { label, icon: Icon, color, glyph } = documentType(extension.toLowerCase(), contentType);
+
+	return (
+		<span className="flex size-full min-w-0 flex-col items-center justify-center gap-1 px-1">
+			<span
+				className={cn(
+					"flex max-w-full items-center gap-1 text-[11px] font-semibold",
+					canRemove && Icon && "pe-4",
+					color,
+				)}
+			>
+				{Icon ? (
+					<>
+						<Icon aria-hidden="true" className="size-6 shrink-0" />
+						<span className="truncate">{label}</span>
+					</>
+				) : (
+					<svg role="img" aria-label={label} viewBox="0 0 24 24" className="size-6 shrink-0">
+						<path
+							d="M5.5 2.75h9L20.5 9v10.25a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V4.75a2 2 0 0 1 2-2ZM14.5 2.75V7a2 2 0 0 0 2 2h4"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.5"
+							strokeLinejoin="round"
+						/>
+						<text
+							x="12"
+							y="16.75"
+							textAnchor="middle"
+							fill="currentColor"
+							fontSize={glyph?.length === 1 ? 10 : 7}
+						>
+							{glyph}
+						</text>
+					</svg>
+				)}
+			</span>
+			<span
+				data-qa-id="chat-attachment-filename"
+				className="text-foreground flex max-w-full px-1 text-xs"
+			>
+				<span className="min-w-0 truncate">{stem}</span>
+				{extension && <span className="shrink-0">{extension}</span>}
+			</span>
+		</span>
+	);
+}
+
 /**
  * A plain `<img>`, not a loading-state avatar: sending remounts the tile as
  * the message swaps ids, and an avatar shows its fallback icon for a frame on
@@ -83,21 +204,11 @@ const AttachmentThumb: FC = () => {
 const AttachmentUI: FC = () => {
 	const aui = useAui();
 	const isComposer = aui.attachment.source !== "message";
+	const [nameTooltipOpen, setNameTooltipOpen] = useState(false);
 
 	const isImage = useAuiState((s) => s.attachment.type === "image");
-	const typeLabel = useAuiState((s) => {
-		const type = s.attachment.type;
-		switch (type) {
-			case "image":
-				return "Image";
-			case "document":
-				return "Document";
-			case "file":
-				return "File";
-			default:
-				return type;
-		}
-	});
+	const name = useAuiState((s) => s.attachment.name);
+	const contentType = useAuiState((s) => s.attachment.contentType);
 
 	const uploadState = useAuiState((s) =>
 		s.attachment.status.type === "running"
@@ -122,7 +233,7 @@ const AttachmentUI: FC = () => {
 	} = useAttachmentLightbox(!isComposer);
 
 	return (
-		<Tooltip>
+		<Tooltip open={nameTooltipOpen} onOpenChange={setNameTooltipOpen}>
 			<AttachmentPrimitive.Root
 				className={cn(
 					"aui-attachment-root relative",
@@ -131,24 +242,38 @@ const AttachmentUI: FC = () => {
 				)}
 			>
 				<TooltipTrigger
+					data-qa-id="chat-attachment-tile"
+					closeOnClick={isImage}
+					className={cn(
+						"aui-attachment-tile bg-muted relative block overflow-hidden rounded-[calc(var(--composer-radius)-var(--composer-padding))] outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:ring-inset focus-visible:ring-3 focus-visible:ring-ring/50 dark:after:ring-white/10",
+						isImage
+							? "size-14 cursor-pointer transition-transform hover:after:bg-foreground/10 active:scale-[0.96] motion-reduce:transition-none"
+							: "h-14 w-[100px] max-w-full cursor-pointer",
+						isError && "after:ring-destructive/60 dark:after:ring-destructive/60",
+						lightboxAvailable && "cursor-zoom-in",
+					)}
 					render={
-						<button
-							type="button"
-							ref={lightboxRef}
-							onClick={openLightbox}
-							data-qa-id="chat-attachment-tile"
-							className={cn(
-								"aui-attachment-tile bg-muted block hover:after:bg-foreground/10 focus-visible:ring-ring/50 relative size-14 cursor-pointer overflow-hidden rounded-[calc(var(--composer-radius)-var(--composer-padding))] transition-transform outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:transition-colors after:ring-inset focus-visible:ring-3 active:scale-[0.96] motion-reduce:transition-none dark:after:ring-white/10",
-								isError && "after:ring-destructive/60 dark:after:ring-destructive/60",
-								lightboxAvailable && "cursor-zoom-in",
-							)}
-							aria-label={`${typeLabel} attachment${
-								isError ? ", upload failed" : isUploading ? ", uploading" : ""
-							}`}
-						/>
+						isImage ? (
+							<button
+								type="button"
+								ref={lightboxRef}
+								onClick={openLightbox}
+								aria-label={`Image attachment${isError ? ", upload failed" : isUploading ? ", uploading" : ""}`}
+							/>
+						) : (
+							<button type="button" onClick={() => setNameTooltipOpen(true)} />
+						)
 					}
 				>
-					<AttachmentThumb />
+					{isImage ? (
+						<AttachmentThumb />
+					) : (
+						<AttachmentDocumentPreview
+							name={name}
+							contentType={contentType}
+							canRemove={isComposer}
+						/>
+					)}
 					{isUploading && (
 						<span
 							aria-hidden="true"
@@ -169,7 +294,11 @@ const AttachmentUI: FC = () => {
 				{lightbox}
 				{isComposer && <AttachmentRemove />}
 			</AttachmentPrimitive.Root>
-			<TooltipContent side="top">
+			<TooltipContent
+				data-qa-id="chat-attachment-details"
+				side="top"
+				className="flex-col items-start wrap-anywhere"
+			>
 				<AttachmentPrimitive.Name />
 				{errorMessage && <p className="aui-attachment-error-message">{errorMessage}</p>}
 			</TooltipContent>
@@ -195,7 +324,7 @@ const AttachmentRemove: FC = () => {
 
 export const UserMessageAttachments: FC = () => {
 	return (
-		<div className="aui-user-message-attachments-end col-span-full col-start-1 row-start-1 flex w-full flex-row justify-end gap-2">
+		<div className="aui-user-message-attachments-end col-span-full col-start-1 row-start-1 flex w-full flex-wrap justify-end gap-2">
 			<MessagePrimitive.Attachments>{() => <AttachmentUI />}</MessagePrimitive.Attachments>
 		</div>
 	);

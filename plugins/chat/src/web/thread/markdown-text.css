@@ -1,14 +1,26 @@
+.chat-markdown {
+	--chat-markdown-link-color: #2c67c5;
+	--chat-markdown-table-header-background: #f1f9ff;
+}
+
+.chat-markdown:where([data-theme="dark"] *):not(
+		:where([data-theme="light"], [data-theme="light"] *)
+	) {
+	--chat-markdown-link-color: #86b9ff;
+	--chat-markdown-table-header-background: #1b3343;
+}
+
 .chat-markdown .aui-md-inline-code {
 	background-color: color-mix(in oklab, var(--muted) 96%, var(--foreground));
 }
 
 .chat-markdown a.aui-md-a:any-link {
 	--pierre-file-icon-color: currentColor;
-	color: light-dark(#2c67c5, #86b9ff);
+	color: var(--chat-markdown-link-color);
 }
 
 .chat-markdown .aui-md-table > thead > tr > .aui-md-th {
-	background-color: light-dark(#f1f9ff, #1b3343);
+	background-color: var(--chat-markdown-table-header-background);
 	border: 1px solid color-mix(in oklab, var(--muted-foreground) 20%, transparent);
 	border-inline-end-width: 0;
 }

@@ -98,6 +98,7 @@ import {
 	type UserPluginsSettings,
 } from "./user-plugins.js";
 import { parseFlagOverrides } from "./flag-overrides.js";
+import { windowsImportDirectory } from "./file-picker.js";
 import { provideHostPrimitives, type NativeChrome } from "./host-primitives.js";
 import { createHostServices } from "./host-services.js";
 import { bundledPluginRoot, bundledWebPluginIds, mainRegistrations } from "./plugins.js";
@@ -471,6 +472,9 @@ export class KernelApplication {
 		const notifications = new ElectronNotifications();
 		provideHostPrimitives(kernel.kernelSdk, {
 			focusedWindow: () => BrowserWindow.getFocusedWindow() ?? this.#windows.main,
+			...(process.platform === "win32" && this.#app.metadata.isPackaged
+				? { filePickerStartDirectory: () => windowsImportDirectory(app.getPath("exe")) }
+				: {}),
 			dialog: {
 				showOpenDialog: (window, options) =>
 					window ? dialog.showOpenDialog(window, options) : dialog.showOpenDialog(options),

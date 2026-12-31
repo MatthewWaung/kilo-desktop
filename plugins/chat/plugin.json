@@ -35,7 +35,7 @@
 		"kilo.work-sessions/saved-source": "optional"
 	},
 	"permissions": {
-		"host": ["clipboard", "os", "windows"],
+		"host": ["clipboard", "file-picker", "os", "windows"],
 		"embeddedHosts": ["mcp-app"]
 	},
 	"contextKeys": [
