@@ -22,6 +22,7 @@ const AREA_OWNERS: Readonly<Record<string, string>> = {
 	terminal: "kilo.terminal",
 	browser: "kilo.browser",
 	notebook: "kilo.notebook",
+	office: "kilo.office",
 	marketplace: "kilo.marketplace",
 	"local-inference": "kilo.local-inference",
 	environments: "kilo.environments",

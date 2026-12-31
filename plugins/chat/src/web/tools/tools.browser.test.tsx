@@ -13,7 +13,7 @@ import {
 } from "@kilo-desktop/plugin-core/contracts";
 
 import { chatPaneObject, McpApp, ToolRenderer, type ToolRendererProps } from "../../contracts";
-import { agentPane, chatSummary } from "../../test/chat-host";
+import { agentPane, chatSummary, session } from "../../test/chat-host";
 import {
 	assistantMessage,
 	FakeKiloServer,
@@ -395,8 +395,12 @@ describe("the tool-renderer point", () => {
 		);
 	}
 
-	function Ping({ args }: ToolRendererProps) {
-		return <p data-qa-id="acme-ping">Pinged {String((args as { host?: string }).host)}</p>;
+	function Ping({ args, chatId, workSessionId }: ToolRendererProps) {
+		return (
+			<p data-qa-id="acme-ping" data-chat={chatId} data-work-session={workSessionId}>
+				Pinged {String((args as { host?: string }).host)}
+			</p>
+		);
 	}
 
 	const plugin = contributor(
@@ -425,7 +429,10 @@ describe("the tool-renderer point", () => {
 			{ plugins: [plugin] },
 		);
 
-		await expect.element(page.getByTestId("acme-ping")).toHaveTextContent("Pinged example.com");
+		const ping = page.getByTestId("acme-ping");
+		await expect.element(ping).toHaveTextContent("Pinged example.com");
+		await expect.element(ping).toHaveAttribute("data-chat", "ses_a");
+		await expect.element(ping).toHaveAttribute("data-work-session", session().id);
 	});
 
 	it("keeps out of the fold only the calls a renderer picks to stand alone", async () => {

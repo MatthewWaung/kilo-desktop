@@ -1,0 +1,90 @@
+{
+	"manifestVersion": 1,
+	"id": "kilo.office",
+	"displayName": "Office",
+	"version": "1.0.0",
+	"description": "Preview and edit Excel workbooks through chat attachments.",
+	"main": "./src/main/index.ts",
+	"web": "./src/web/index.tsx",
+	"requires": {
+		"kernel/dialogs": "optional",
+		"kilo.core/chats": "optional",
+		"kilo.core/tool": "optional",
+		"kernel/file-picker": "optional",
+		"kilo.chat/attachment-handler": "optional",
+		"kilo.chat/tool-renderer": "optional",
+		"kilo.work-sessions/workspaces": "optional",
+		"kilo.work-sessions/work-sessions": "optional",
+		"kilo.work-sessions/pane-kind": "optional",
+		"kilo.work-sessions/opener": "optional"
+	},
+	"permissions": { "host": ["dialogs", "file-picker", "open-document"] },
+	"domainObjects": [
+		{
+			"id": "workbooks",
+			"home": "main",
+			"description": "Chat-scoped Excel workbooks, file edits, and write progress."
+		}
+	],
+	"contributes": {
+		"extensions": {
+			"kilo.chat/attachment-handler": [
+				{
+					"id": "xlsx",
+					"extensions": ["xlsx"],
+					"mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+					"maxBytes": 8388608
+				},
+				{
+					"id": "xls",
+					"extensions": ["xls"],
+					"mediaType": "application/vnd.ms-excel",
+					"maxBytes": 8388608
+				}
+			],
+			"kilo.chat/tool-renderer": [
+				{
+					"id": "workbook-read",
+					"tools": ["kilo.office/list_workbooks", "kilo.office/read_range"],
+					"inline": true
+				},
+				{
+					"id": "workbook-write",
+					"tools": ["kilo.office/create_workbook", "kilo.office/stage_changes"],
+					"standalone": true
+				}
+			],
+			"kilo.work-sessions/pane-kind": [
+				{
+					"id": "workbook",
+					"title": "Excel workbook",
+					"description": "Read-only preview of an .xlsx or .xls file.",
+					"layoutKind": "document"
+				}
+			],
+			"kilo.work-sessions/opener": [
+				{
+					"id": "xlsx-file",
+					"match": { "type": "kilo.work-sessions/file", "pattern": "*.xlsx" },
+					"pane": "kilo.office/workbook"
+				},
+				{
+					"id": "xls-file",
+					"match": { "type": "kilo.work-sessions/file", "pattern": "*.xls" },
+					"pane": "kilo.office/workbook"
+				}
+			],
+			"kilo.core/tool": [
+				{
+					"id": "list_workbooks",
+					"title": "List Excel workbooks",
+					"external": false,
+					"readOnly": true
+				},
+				{ "id": "create_workbook", "title": "Create Excel workbook draft", "external": false },
+				{ "id": "read_range", "title": "Read Excel range", "external": false, "readOnly": true },
+				{ "id": "stage_changes", "title": "Apply Excel changes", "external": false }
+			]
+		}
+	}
+}

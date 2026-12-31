@@ -76,6 +76,8 @@ export interface MainHostServices {
 	readonly embeddedHosts?: PluginEmbeddedHosts;
 	/** The embedded browser host (`browser-host` permission). */
 	readonly browser?: HostBrowser;
+	/** Opens a document already authorized by the calling main plugin (`open-document` permission). */
+	readonly openDocument?: (canonicalPath: string) => Promise<boolean>;
 	/** Files the plugin ships, e.g. bundled binaries; absent where the host has none. */
 	readonly assets?: PluginAssets;
 }

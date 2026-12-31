@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import type { PluginEntry } from "@kilo-desktop/kernel";
 
-import { chatPaneObject, ComposerAction } from "../../contracts";
+import { AttachmentHandler, chatPaneObject, ComposerAction } from "../../contracts";
 
 import { agentPane, chatSummary, workSession } from "../../test/chat-host";
 import {
@@ -106,6 +106,100 @@ describe("attachments", () => {
 			expect.anything(),
 		);
 		expect(document.querySelector('input[type="file"]')).toBeNull();
+	});
+
+	it("adds Excel through the same picker and dropzone before the first message", async () => {
+		const attach = vi.fn(async () => "Excel workbook reference");
+		const body = "PK\u0003\u0004\u0000";
+		const pickFiles = vi.fn(() => ({
+			files: [{ name: "picked.xlsx", base64: btoa(body), sourceToken: "native-source-token" }],
+			skipped: 0,
+		}));
+		const { server } = await renderChat({
+			pickFiles,
+			plugins: [
+				{
+					manifest: {
+						manifestVersion: 1,
+						id: "acme.spreadsheets",
+						displayName: "Spreadsheets",
+						version: "1.0.0",
+						contributes: {
+							extensions: {
+								[AttachmentHandler.id]: [
+									{
+										id: "xlsx",
+										extensions: ["xlsx"],
+										mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+										maxBytes: 1024,
+									},
+									{
+										id: "xls",
+										extensions: ["xls"],
+										mediaType: "application/vnd.ms-excel",
+										maxBytes: 1024,
+									},
+								],
+							},
+						},
+					},
+					web: {
+						register(sdk) {
+							sdk.extensions.implement(AttachmentHandler, "xlsx", { attach });
+							sdk.extensions.implement(AttachmentHandler, "xls", { attach });
+						},
+					},
+				},
+			],
+		});
+		await page.getByTestId("kilo-composer-action-attach").click();
+		const tiles = page.getByTestId("chat-attachment-tile");
+		await expect
+			.element(
+				tiles
+					.and(page.getByRole("button", { name: /picked\s*\.xlsx/i }))
+					.getByRole("img", { name: "XLSX", exact: true }),
+			)
+			.toBeVisible();
+		expect(pickFiles).toHaveBeenCalledWith(
+			{ extensions: expect.arrayContaining(["xlsx", "xls", "pdf"]) },
+			expect.anything(),
+		);
+
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File([body], "Dropped.XLS", { type: "application/octet-stream" }));
+		input()
+			.element()
+			.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+		await expect
+			.element(
+				tiles
+					.and(page.getByRole("button", { name: /Dropped\s*\.xls/i }))
+					.getByRole("img", { name: "XLS", exact: true }),
+			)
+			.toBeVisible();
+		expect(attach).not.toHaveBeenCalled();
+		await page.getByTestId("kilo-composer-send").click();
+		const [request] = await promptsTo(server, "ses_new_1");
+		expect(attach).toHaveBeenCalledTimes(2);
+		expect(attach).toHaveBeenCalledWith({
+			chatId: "ses_new_1",
+			file: expect.objectContaining({ name: "picked.xlsx" }),
+			sourceToken: "native-source-token",
+		});
+		expect(JSON.stringify(request?.body)).not.toContain("native-source-token");
+		expect(attach).toHaveBeenCalledWith({
+			chatId: "ses_new_1",
+			file: expect.objectContaining({ name: "Dropped.XLS" }),
+		});
+		expect(request?.body).toMatchObject({
+			parts: ["picked.xlsx", "Dropped.XLS"].map((filename) => ({
+				type: "file",
+				filename,
+				mime: "text/plain",
+				url: `data:text/plain;base64,${btoa("Excel workbook reference")}`,
+			})),
+		});
 	});
 
 	it("adds a file pasted into the input", async () => {

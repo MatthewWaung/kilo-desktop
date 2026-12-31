@@ -434,7 +434,7 @@ export const KernelDialogs = defineDomainObject({
 	},
 });
 
-/** Reads only the files confirmed in the host's native picker. */
+/** Reads files selected in the native picker and resolves OS-selected attachment grants. */
 export const KernelFilePicker = defineDomainObject({
 	id: "kernel/file-picker",
 	home: "main",
@@ -450,9 +450,22 @@ export const KernelFilePicker = defineDomainObject({
 					.optional(),
 			}),
 			z.object({
-				files: z.array(z.object({ name: z.string(), base64: z.string() })),
+				files: z.array(
+					z.object({ name: z.string(), base64: z.string(), sourceToken: z.string().optional() }),
+				),
 				skipped: z.number().int().nonnegative(),
 			}),
+		),
+		/** Main callers only. Revalidate identity on the open file handle before using the path. */
+		resolveSource: method(
+			z.object({ token: z.string().max(4096) }),
+			z.union([
+				z.object({ path: z.null() }),
+				z.object({
+					path: z.string(),
+					identity: z.object({ deviceId: z.string(), inode: z.string() }),
+				}),
+			]),
 		),
 	},
 });

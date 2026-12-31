@@ -90,12 +90,10 @@ function documentType(extension: string, contentType?: string): DocumentAppearan
 				color: "text-orange-700 dark:text-orange-400",
 			};
 		case ".xls":
-		case ".xlsx":
-			return {
-				label: "Excel",
-				icon: FileSpreadsheetIcon,
-				color: "text-green-700 dark:text-green-400",
-			};
+		case ".xlsx": {
+			const glyph = extension.slice(1).toUpperCase();
+			return { label: glyph, glyph, color: "text-green-700 dark:text-green-400" };
+		}
 		case ".csv":
 		case ".tsv":
 			return {
@@ -155,7 +153,7 @@ function AttachmentDocumentPreview({
 							y="16.75"
 							textAnchor="middle"
 							fill="currentColor"
-							fontSize={glyph?.length === 1 ? 10 : 7}
+							fontSize={glyph?.length === 4 ? 5.75 : glyph?.length === 1 ? 10 : 7}
 						>
 							{glyph}
 						</text>

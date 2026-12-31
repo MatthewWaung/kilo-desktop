@@ -1,6 +1,7 @@
-import type { AppendMessage } from "@assistant-ui/react";
+import type { AppendMessage, CompleteAttachment } from "@assistant-ui/react";
 import { describe, expect, it } from "vitest";
 
+import { KiloAttachmentAdapter } from "./attachment-adapter";
 import { prepareQueuedPrompt, prepareText, toQueuedParts } from "./queued-prompt";
 
 function message(text: string, patch: Partial<AppendMessage> = {}): AppendMessage {
@@ -51,6 +52,38 @@ describe("prepareText", () => {
 });
 
 describe("prepareQueuedPrompt", () => {
+	it("queues the local attachment as a reference for the destination chat", async () => {
+		const attachments = new KiloAttachmentAdapter(() => [
+			{
+				extensions: ["xlsx"],
+				mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+				maxBytes: 1024,
+				async attach({ chatId, file }) {
+					return `${file.name} in ${chatId}`;
+				},
+			},
+		]);
+		const file = await attachments.add({ file: new File(["workbook bytes"], "Budget.xlsx") });
+		const prompt = await prepareQueuedPrompt(
+			message("/review", { attachments: [file as unknown as CompleteAttachment] }),
+			"ses_b",
+			{
+				getKnownCommandNames: () => ["review"],
+				resolveAttachments: (parts, chatId) => attachments.resolveParts(parts, chatId),
+			},
+		);
+		expect(prompt).toMatchObject({
+			command: { name: "review", arguments: "" },
+			attachmentParts: [
+				{
+					type: "file",
+					filename: "Budget.xlsx",
+					mime: "text/plain",
+					url: "data:text/plain;base64,QnVkZ2V0Lnhsc3ggaW4gc2VzX2I=",
+				},
+			],
+		});
+	});
 	it("fixes what the composer holds, with the model as kilo.core names it", async () => {
 		const prompt = await prepareQueuedPrompt(message("Then add tests"), "ses_a", {
 			getAgent: () => "code",

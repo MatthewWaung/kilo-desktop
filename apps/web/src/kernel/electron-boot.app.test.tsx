@@ -70,6 +70,7 @@ async function fakeDesktop(options: { readonly userPlugins?: readonly WindowUser
 			return () => shortcutListeners.delete(listener);
 		},
 		getPathForFile: (file) => `/dropped/${file.name}`,
+		getFileSourceToken: async (file) => `test-grant-${file.name}`,
 	};
 	return {
 		main,
@@ -123,7 +124,9 @@ describe("kernel boot (desktop)", () => {
 			},
 		});
 
-		expect(kernel.pathForFile(new File(["x"], "data.csv"))).toBe("/dropped/data.csv");
+		const file = new File(["x"], "data.csv");
+		expect(kernel.pathForFile(file)).toBe("/dropped/data.csv");
+		await expect(kernel.fileSourceToken(file)).resolves.toBe("test-grant-data.csv");
 		expect(kernel.pluginState("acme.keys")).toBe("failed");
 	});
 

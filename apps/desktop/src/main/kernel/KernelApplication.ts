@@ -98,7 +98,7 @@ import {
 	type UserPluginsSettings,
 } from "./user-plugins.js";
 import { parseFlagOverrides } from "./flag-overrides.js";
-import { windowsImportDirectory } from "./file-picker.js";
+import { FileSourceGrants, windowsImportDirectory } from "./file-picker.js";
 import { provideHostPrimitives, type NativeChrome } from "./host-primitives.js";
 import { createHostServices } from "./host-services.js";
 import { bundledPluginRoot, bundledWebPluginIds, mainRegistrations } from "./plugins.js";
@@ -155,6 +155,7 @@ export class KernelApplication {
 	readonly #security = new ElectronSecurity();
 	readonly #shortcuts = new ElectronShortcuts();
 	readonly #http = new HttpClient();
+	readonly #fileSources = new FileSourceGrants();
 	readonly #transport = new ElectronKernelTransport(undefined, (error) =>
 		this.#logger.error("Kernel request failed", error),
 	);
@@ -339,7 +340,9 @@ export class KernelApplication {
 			this.#security.install(session.defaultSession, {
 				embeddedHosts: () => [...this.#embeddedHosts.values()],
 			}),
-			this.#transport.install(),
+			this.#transport.install((path, size, lastModified) =>
+				this.#fileSources.capture(path, size, lastModified),
+			),
 			this.#transport.on(KEYBOARD_SYNC_CHANNEL, (payload, from) =>
 				this.#syncShortcuts(payload, from),
 			),
@@ -460,6 +463,7 @@ export class KernelApplication {
 							},
 						},
 						browser,
+						openDocument: (filePath) => this.#shell.openDocument(filePath),
 						assets: this.#app.metadata.isPackaged
 							? { packagedResourcesPath: process.resourcesPath, pluginRoot: () => undefined }
 							: { pluginRoot: bundledPluginRoot },
@@ -471,6 +475,7 @@ export class KernelApplication {
 
 		const notifications = new ElectronNotifications();
 		provideHostPrimitives(kernel.kernelSdk, {
+			fileSources: this.#fileSources,
 			focusedWindow: () => BrowserWindow.getFocusedWindow() ?? this.#windows.main,
 			...(process.platform === "win32" && this.#app.metadata.isPackaged
 				? { filePickerStartDirectory: () => windowsImportDirectory(app.getPath("exe")) }

@@ -11,6 +11,8 @@
 }
 
 .chat-markdown .aui-md-inline-code {
+	position: relative;
+	top: -1px;
 	background-color: color-mix(in oklab, var(--muted) 96%, var(--foreground));
 }
 

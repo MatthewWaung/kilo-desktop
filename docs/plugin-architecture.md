@@ -361,14 +361,14 @@ flowchart BT
   chat --> features
 ```
 
-| Layer    | Plugin                                                                                                                                                                                                                | In one line                                                                                                 |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| —        | kernel                                                                                                                                                                                                                | Plugin runtime and host primitives, plus identity, flags and telemetry vocabulary                           |
-| data     | `kilo.core`                                                                                                                                                                                                           | The Kilo server and everything it knows: account, terms, AI providers and models, chats, agent tools. No UI |
-| UI       | `kilo.shell`                                                                                                                                                                                                          | The window: frame, settings, onboarding, palette, appearance, account and AI settings, About and updates    |
-| data+UI  | `kilo.work-sessions`                                                                                                                                                                                                  | Workspaces, work sessions and their panes; the session list, the canvas, the New Session page               |
-| UI       | `kilo.chat`                                                                                                                                                                                                           | The chat pane: transcript, composer, tool renderers                                                         |
-| features | `kilo.git`, `kilo.files`, `kilo.terminal`, `kilo.browser`, `kilo.notebook`, `kilo.marketplace`, `kilo.local-inference`, `kilo.environments`, `kilo.anaconda`, `kilo.nvidia`, `kilo.workspace-board`, `kilo.developer` | One vertical product area each, on top of the layers below                                                  |
+| Layer    | Plugin                                                                                                                                                                                                                               | In one line                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| —        | kernel                                                                                                                                                                                                                               | Plugin runtime and host primitives, plus identity, flags and telemetry vocabulary                           |
+| data     | `kilo.core`                                                                                                                                                                                                                          | The Kilo server and everything it knows: account, terms, AI providers and models, chats, agent tools. No UI |
+| UI       | `kilo.shell`                                                                                                                                                                                                                         | The window: frame, settings, onboarding, palette, appearance, account and AI settings, About and updates    |
+| data+UI  | `kilo.work-sessions`                                                                                                                                                                                                                 | Workspaces, work sessions and their panes; the session list, the canvas, the New Session page               |
+| UI       | `kilo.chat`                                                                                                                                                                                                                          | The chat pane: transcript, composer, tool renderers                                                         |
+| features | `kilo.git`, `kilo.files`, `kilo.terminal`, `kilo.browser`, `kilo.notebook`, `kilo.office`, `kilo.marketplace`, `kilo.local-inference`, `kilo.environments`, `kilo.anaconda`, `kilo.nvidia`, `kilo.workspace-board`, `kilo.developer` | One vertical product area each, on top of the layers below                                                  |
 
 - A plugin requires only lower layers. Features may build on each other
   only through extension points pointing down (`kilo.anaconda`,
@@ -486,13 +486,17 @@ context-related controls from other plugins, such as a context inspector.
 
 Chat owns the shared presentation of draft and sent attachments. Document
 cards use the attachment filename and media type; their labels describe the
-file, not what the transport supports. On installed Windows builds, the built-in
-attach action uses the host's `kernel/file-picker` capability. Its starting
-folder (`To Import` at the installation root) is not a workspace grant; only
-confirmed selections are read. Other hosts keep the browser picker.
-A future plugin that contributes a custom file preview (such as an Excel or
-notebook preview) may need an
-attachment renderer extension; simple type icons don't need one.
+file, not what the transport supports. Desktop uses the host's
+`kernel/file-picker` capability; installed Windows builds can start in `To Import`,
+but the starting folder is not a workspace grant. On other hosts the shared
+attach action can use the browser picker.
+`kilo.chat/attachment-handler` lets another plugin process a format from the
+same picker and dropzone. Office contributes `.xlsx` and `.xls`; Chat binds the file to
+the real chat at send time and only sends the handler's text reference,
+labelled with the original filename. Office uses the tool renderer's `standalone`
+placement for workbook writes and `inline` placement for reads. The workspace
+opener remains independent. If a plugin later needs inline preview of an attached file,
+consider a renderer extension; simple type icons do not need one.
 
 | Owner                | Candidate extension point    | Kind | Status | What it extends                                                                       | Would contribute                                                                      |
 | -------------------- | ---------------------------- | ---- | ------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -586,6 +590,28 @@ untouched.
 The installed Windows chat attachment picker starts outside the versioned app
 folder so the default survives updates. The directory is not app-managed storage
 for chat history or a workspace.
+
+[Office workbooks](./plugins/office.md) are owned by the removable `kilo.office`
+feature plugin. Excel uses the normal chat attachments. The handler keeps a
+snapshot and temporary drafts in main. Verified OS selections can authorize
+edits to the matching `.xlsx`; no raw path from the composer can do so. Edits
+check for locks before preparation and again before replacement, with a single
+wait deadline. Lock warnings, cancellation, copy fallback and Save As live in
+standalone Excel cards outside the chat activity fold, not in a persistent
+composer action. Office keeps a local receipt for each saved card and verifies
+that the exact output still matches before opening it in its associated
+application, including after restart. A newly committed attachment edit tries
+that handoff once; restoring the card does not launch anything. A saved card
+without a receipt does not infer a location. Drafts are not restored. Workspace
+preview and legacy `.xls` remain read-only. Existing column widths and base cell
+styles can be reused in place; applying new styles, shifting columns, and
+extending table or conditional formatting rules remain outside this workflow.
+Existing `.xlsx` edits patch the addressed cells and essential metadata in the
+source package, preserving untouched member payloads; they never fall back to
+reserializing an imported workbook. Cell-value and formula updates do not shift
+existing coordinates. Structural editing of existing workbooks remains open.
+Next phases need independent Word and PowerPoint format engines and per-format
+fidelity checks.
 
 **Open decisions**
 
@@ -762,6 +788,10 @@ ones, are gone. Names are today's.
 | 99 | The All workspaces directory is owned by `kilo.work-sessions` within its `kilo.shell/left-sidebar` contribution. It reads `Workspaces`, keeps parent and folder disclosure state local to the view, and reuses the existing add-workspace command and `workspace-source` contributions. `WorkSessionsWindow` still owns session filtering; directory membership does not depend on that filter. No new contract is needed. |
 | 100 | Chat mode is a composer preference; approval is a per-chat policy. New chats composed by a person start with Auto, and unscoped chats keep the legacy fallback. Chat creation by agents or imports does not grant Auto. |
 | 101 | Native attachment selection uses a dedicated host permission, separate from path-only dialogs. The caller cannot supply a file path; the host reads only the confirmed selection, and the starting directory grants no workspace access. |
+| 102 | `kilo.chat` owns the common picker, dropzone and cards. `kilo.office` registers the Excel attachment handler and owns workbook snapshots and drafts in main. The chat sends a text reference, not the snapshot or source path. Agent tools address documents through chat- and work-session-scoped handles. The host can resolve an OS-selection grant in main for an eligible document, after matching identity and bytes. Approved edits can update the selected file; existing XLSX packages receive localized cell and bookkeeping changes, never a workbook rebuild. The renderer reports writes and copy fallback on the tool card, and a draft without verified provenance needs a native Save As selection. Each format engine owns its own fidelity checks. |
+| 103 | Opening a saved document with its OS association is a permissioned main-process host service, not a path-taking window primitive or agent tool. The calling plugin must verify its scoped receipt and the saved file before invoking it. |
+| 104 | To restore an Office saved-file action after restart, Office persists the receipt in its own main-process storage, not the chat transcript. It binds the originating tool card and chat/work-session scope to the committed output. A missing receipt does not authorize reconstructing a path from chat history. |
+| 105 | A committed attachment edit may open its verified output once, after publishing the save result. It uses the same scoped receipt as the explicit card action, even for a lock-fallback copy. Viewing or restoring the result never launches a file; launch failure is not a write failure. |
 
 ---
 

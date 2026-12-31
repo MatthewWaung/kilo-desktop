@@ -16,6 +16,7 @@ const KERNEL_IPC = {
 	event: "kernel:event",
 	port: "kernel:port",
 } as const;
+const FILE_SOURCE_CHANNEL = "kernel:file-source";
 const SHORTCUT_CHANNEL = "shortcuts:triggered";
 
 function platformOf(nodePlatform: string): KeyboardPlatform {
@@ -49,6 +50,22 @@ function exposeKernelBridge(): void {
 		},
 		getPathForFile(file) {
 			return webUtils.getPathForFile(file) || null;
+		},
+		async getFileSourceToken(file) {
+			try {
+				// Electron returns an empty path for JavaScript-created Files. Do not
+				// accept a path argument or read it from a renderer-defined property.
+				const path = webUtils.getPathForFile(file);
+				if (!path) return null;
+				const token: unknown = await ipcRenderer.invoke(FILE_SOURCE_CHANNEL, {
+					path,
+					size: file.size,
+					lastModified: file.lastModified,
+				});
+				return typeof token === "string" ? token : null;
+			} catch {
+				return null;
+			}
 		},
 	};
 

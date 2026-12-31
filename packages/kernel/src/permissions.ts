@@ -1,6 +1,6 @@
 /**
  * Host permissions a plugin declares in `permissions.host` to use the
- * kernel's host primitives (domain objects owned by `kernel`).
+ * kernel's host primitives and main-process host services.
  */
 export const HOST_PERMISSIONS = [
 	"windows",
@@ -10,6 +10,7 @@ export const HOST_PERMISSIONS = [
 	"file-picker",
 	"clipboard",
 	"os",
+	"open-document",
 	"trash",
 	"notifications",
 	"keychain",

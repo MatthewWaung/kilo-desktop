@@ -26,7 +26,8 @@
  *   runs kilo.shell's external AI apps spec (apps open in a terminal).
  *   kilo.browser's live in `e2e/specs/browser`, kilo.notebook's in
  *   `e2e/specs/notebook` (its Notebooks settings toggle specs live in
- *   `e2e/specs/shell/notebook`) and kilo.marketplace's in `e2e/specs/marketplace`.
+ *   `e2e/specs/shell/notebook`), kilo.office's in `e2e/specs/office` (it exercises
+ *   the active chat composer), and kilo.marketplace's in `e2e/specs/marketplace`.
  *   kilo.local-inference's live in `e2e/specs/local-inference`; it also runs
  *   the chat model selector spec (its model source) and the settings overview
  *   (its sign-in gated section).
@@ -128,7 +129,11 @@ const RELATED_SPECS: Readonly<Record<string, readonly string[]>> = {
 		specDirectory("e2e", "specs", "git"),
 		specDirectory("e2e", "specs", "workspace-board"),
 	],
-	chat: [specDirectory("e2e", "specs", "chat"), specDirectory("e2e", "specs", "work-sessions")],
+	chat: [
+		specDirectory("e2e", "specs", "chat"),
+		specDirectory("e2e", "specs", "work-sessions"),
+		specDirectory("e2e", "specs", "office"),
+	],
 	git: [specDirectory("e2e", "specs", "git"), specDirectory("e2e", "specs", "work-sessions")],
 	files: [
 		specDirectory("e2e", "specs", "files"),
@@ -155,6 +160,7 @@ const RELATED_SPECS: Readonly<Record<string, readonly string[]>> = {
 		// The Notebooks page is one of the settings sections the overview opens signed out.
 		specDirectory("e2e", "specs", "shell") + "settings-overview",
 	],
+	office: [specDirectory("e2e", "specs", "office")],
 	marketplace: [specDirectory("e2e", "specs", "marketplace")],
 	"local-inference": [
 		specDirectory("e2e", "specs", "local-inference"),

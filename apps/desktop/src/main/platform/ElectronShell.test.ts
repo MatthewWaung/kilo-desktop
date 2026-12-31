@@ -1,7 +1,11 @@
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { openExternal, showItemInFolder, trashItem, writeText } = vi.hoisted(() => ({
+const { openExternal, openPath, showItemInFolder, trashItem, writeText } = vi.hoisted(() => ({
 	openExternal: vi.fn(),
+	openPath: vi.fn(),
 	showItemInFolder: vi.fn(),
 	trashItem: vi.fn(),
 	writeText: vi.fn(),
@@ -9,7 +13,7 @@ const { openExternal, showItemInFolder, trashItem, writeText } = vi.hoisted(() =
 
 vi.mock("electron", () => ({
 	clipboard: { writeText },
-	shell: { openExternal, showItemInFolder, trashItem },
+	shell: { openExternal, openPath, showItemInFolder, trashItem },
 }));
 
 import { ElectronShell, parseSafeExternalUrl } from "./ElectronShell.js";
@@ -17,6 +21,7 @@ import { ElectronShell, parseSafeExternalUrl } from "./ElectronShell.js";
 describe("ElectronShell", () => {
 	beforeEach(() => {
 		openExternal.mockReset();
+		openPath.mockReset();
 		showItemInFolder.mockReset();
 		trashItem.mockReset();
 		writeText.mockReset();
@@ -69,6 +74,30 @@ describe("ElectronShell", () => {
 		expect(adapter.showItemInFolder("/models/missing.gguf")).toBe(false);
 		expect(showItemInFolder).toHaveBeenCalledTimes(2);
 		expect(showItemInFolder).toHaveBeenCalledWith("/models/tiny.gguf");
+	});
+
+	it("opens a regular .xlsx with its default app without allowing other paths", async () => {
+		const root = await realpath(await mkdtemp(join(tmpdir(), "kilo-open-document-")));
+		try {
+			const workbook = join(root, "Saved.xlsx");
+			const folder = join(root, "folder.xlsx");
+			const otherFile = join(root, "script.exe");
+			await Promise.all([
+				writeFile(workbook, "workbook"),
+				mkdir(folder),
+				writeFile(otherFile, "not a document"),
+			]);
+			const adapter = new ElectronShell();
+			openPath.mockResolvedValueOnce("").mockResolvedValueOnce("No default application");
+			await expect(adapter.openDocument(workbook)).resolves.toBe(true);
+			await expect(adapter.openDocument(workbook)).resolves.toBe(false);
+			for (const invalid of [folder, otherFile, "relative.xlsx", join(root, "missing.xlsx")]) {
+				await expect(adapter.openDocument(invalid)).resolves.toBe(false);
+			}
+			expect(openPath.mock.calls).toEqual([[workbook], [workbook]]);
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
 	});
 
 	it("moves absolute paths to the trash and reports failures", async () => {

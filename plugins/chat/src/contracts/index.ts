@@ -1,5 +1,6 @@
 import type { PluginDefinitions } from "@kilo-desktop/kernel";
 
+import { AttachmentHandler } from "./attachment-handlers";
 import { AutoApprove } from "./auto-approve";
 import { ChatPreferences } from "./chat-preferences";
 import { ClientSlashCommand, Composer, ComposerAction, ComposerMention } from "./composer";
@@ -14,6 +15,7 @@ import { PromptQueues } from "./prompt-queues";
 import { MarkdownExtension, McpApp, ToolRenderer } from "./transcript";
 
 export * from "./agent-tools";
+export * from "./attachment-handlers";
 export * from "./auto-approve";
 export * from "./chat-preferences";
 export * from "./commands";
@@ -52,6 +54,7 @@ export const CHAT_PLUGIN_ID = "kilo.chat";
 export const CHAT_DEFINITIONS: PluginDefinitions = {
 	extensionPoints: [
 		ComposerAction,
+		AttachmentHandler,
 		ComposerMention,
 		ClientSlashCommand,
 		ToolRenderer,

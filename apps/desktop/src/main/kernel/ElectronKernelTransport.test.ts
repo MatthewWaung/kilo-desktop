@@ -7,7 +7,11 @@ vi.mock("../platform/ElectronSecurity.js", () => ({ isTrustedIpcSender }));
 
 import { KernelError } from "@kilo-desktop/kernel";
 
-import { ElectronKernelTransport, KERNEL_IPC } from "./ElectronKernelTransport.js";
+import {
+	ElectronKernelTransport,
+	FILE_SOURCE_CHANNEL,
+	KERNEL_IPC,
+} from "./ElectronKernelTransport.js";
 
 function fakeIpcMain() {
 	const handlers = new Map<string, (...args: unknown[]) => unknown>();
@@ -35,10 +39,16 @@ describe("ElectronKernelTransport", () => {
 		isTrustedIpcSender.mockReturnValue(true);
 	});
 
-	function setup() {
+	function setup(
+		captureFileSource?: (
+			path: string,
+			size: number,
+			lastModified: number,
+		) => Promise<string | null>,
+	) {
 		const ipcMain = fakeIpcMain();
 		const transport = new ElectronKernelTransport(ipcMain as never);
-		transport.install();
+		transport.install(captureFileSource);
 		const main = fakeContents(1);
 		const second = fakeContents(2);
 		transport.attachWindow("main", main as never);
@@ -72,6 +82,29 @@ describe("ElectronKernelTransport", () => {
 		await expect(
 			ipcMain.handlers.get(KERNEL_IPC.request)!({ sender: { id: 99 } }, { channel: "demo" }),
 		).resolves.toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+	});
+
+	it("accepts source capture only through the dedicated preload channel from a trusted attached window", async () => {
+		const capture = vi.fn(async () => "source-token");
+		const { ipcMain } = setup(capture);
+		const source = { path: "/picked.xlsx", size: 123, lastModified: 42 };
+		const captureRequest = ipcMain.handlers.get(FILE_SOURCE_CHANNEL)!;
+		const mainFrame = {};
+		const event = { sender: { id: 1, mainFrame }, senderFrame: mainFrame };
+		const request = ipcMain.handlers.get(KERNEL_IPC.request)!;
+
+		await expect(
+			request(event, { channel: FILE_SOURCE_CHANNEL, payload: source }),
+		).resolves.toMatchObject({ ok: false });
+		await expect(captureRequest({ sender: { id: 99 } }, source)).resolves.toBeNull();
+		isTrustedIpcSender.mockReturnValueOnce(false);
+		await expect(captureRequest(event, source)).resolves.toBeNull();
+		await expect(captureRequest({ ...event, senderFrame: {} }, source)).resolves.toBeNull();
+		await expect(captureRequest(event, source.path)).resolves.toBeNull();
+		expect(capture).not.toHaveBeenCalled();
+
+		await expect(captureRequest(event, source)).resolves.toBe("source-token");
+		expect(capture).toHaveBeenCalledExactlyOnceWith(source.path, 123, 42);
 	});
 
 	it("keeps expected errors and scrubs unexpected ones", async () => {

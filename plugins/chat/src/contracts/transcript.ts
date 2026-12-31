@@ -53,6 +53,9 @@ export interface ToolCallProps {
 }
 
 export interface ToolRendererProps extends ToolCallProps {
+	/** The chat whose transcript owns this call, if the renderer is in a chat pane. */
+	readonly chatId?: string;
+	readonly workSessionId?: string;
 	/**
 	 * What the call would look like without this contribution: the next
 	 * renderer contributed for the tool, else the transcript's one-line

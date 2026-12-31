@@ -10,6 +10,8 @@ import gitManifest from "@kilo-desktop/plugin-git/plugin.json";
 import { GIT_DEFINITIONS } from "@kilo-desktop/plugin-git/contracts";
 import notebookManifest from "@kilo-desktop/plugin-notebook/plugin.json";
 import { NOTEBOOK_DEFINITIONS } from "@kilo-desktop/plugin-notebook/contracts";
+import officeManifest from "@kilo-desktop/plugin-office/plugin.json";
+import { OFFICE_DEFINITIONS } from "@kilo-desktop/plugin-office/contracts";
 import marketplaceManifest from "@kilo-desktop/plugin-marketplace/plugin.json";
 import { MARKETPLACE_DEFINITIONS } from "@kilo-desktop/plugin-marketplace/contracts";
 import localInferenceManifest from "@kilo-desktop/plugin-local-inference/plugin.json";
@@ -53,6 +55,7 @@ export const BUNDLED_PLUGINS: readonly BundledPlugin[] = [
 	{ manifest: terminalManifest, definitions: TERMINAL_DEFINITIONS },
 	{ manifest: browserManifest, definitions: BROWSER_DEFINITIONS },
 	{ manifest: notebookManifest, definitions: NOTEBOOK_DEFINITIONS },
+	{ manifest: officeManifest, definitions: OFFICE_DEFINITIONS },
 	{ manifest: marketplaceManifest, definitions: MARKETPLACE_DEFINITIONS },
 	{ manifest: localInferenceManifest, definitions: LOCAL_INFERENCE_DEFINITIONS },
 	{ manifest: environmentsManifest, definitions: ENVIRONMENTS_DEFINITIONS },

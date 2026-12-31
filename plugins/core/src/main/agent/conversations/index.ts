@@ -360,6 +360,7 @@ export function provideConversations(
 							? client.command(directory, chatId, {
 									command: command.name,
 									arguments: command.arguments,
+									parts: input.parts.filter((part) => part.type === "file"),
 									...options,
 								})
 							: client.prompt(directory, chatId, { parts: wireParts(input.parts), ...options }),

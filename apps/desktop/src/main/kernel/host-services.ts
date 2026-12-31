@@ -32,6 +32,7 @@ export interface HostServiceDeps {
 		register(registration: EmbeddedHostRegistration): () => void;
 	};
 	readonly browser?: HostBrowser;
+	readonly openDocument?: MainHostServices["openDocument"];
 	readonly assets: {
 		/** Set when packaged: plugins' `resources/` folders ship here (forge `extraResource`). */
 		readonly packagedResourcesPath?: string;
@@ -118,6 +119,9 @@ export function createHostServices(
 			: {}),
 		...(hostPermissions.has("browser-host") && deps.browser !== undefined
 			? { browser: deps.browser }
+			: {}),
+		...(hostPermissions.has("open-document") && deps.openDocument
+			? { openDocument: deps.openDocument }
 			: {}),
 		assets: { resolve: (subpath) => resolveAsset(deps.assets, pluginId, subpath) },
 	};

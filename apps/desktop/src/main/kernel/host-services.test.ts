@@ -112,6 +112,15 @@ describe("createHostServices", () => {
 		expect(hostDeps.embeddedHosts.register).toHaveBeenCalledOnce();
 	});
 
+	it("provides the native document opener only to plugins with permission", async () => {
+		const openDocument = vi.fn(async (_path: string) => true);
+		const hostDeps = { ...deps(), openDocument };
+		expect(servicesFor(hostDeps).openDocument).toBeUndefined();
+		const services = servicesFor(hostDeps, { host: ["open-document"] });
+		await expect(services.openDocument?.("/work/saved.xlsx")).resolves.toBe(true);
+		expect(openDocument).toHaveBeenCalledExactlyOnceWith("/work/saved.xlsx");
+	});
+
 	it("finds a plugin's resources in its folder during development", () => {
 		const services = servicesFor(deps());
 

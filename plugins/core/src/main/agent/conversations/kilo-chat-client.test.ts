@@ -329,9 +329,16 @@ describe("the Kilo chat client", () => {
 			variant: "high",
 			system: "Be brief.",
 		});
+		const attachment = {
+			type: "file",
+			mime: "text/plain",
+			filename: "Budget.xlsx",
+			url: "data:text/plain;base64,V29ya2Jvb2s=",
+		} as const;
 		await kilo.command("/projects/app", "ses_a", {
 			command: "review",
 			arguments: "the diff",
+			parts: [attachment],
 			agent: "code",
 			model: { providerID: "acme", modelID: "fast-1" },
 			variant: "high",
@@ -355,6 +362,7 @@ describe("the Kilo chat client", () => {
 				body: {
 					command: "review",
 					arguments: "the diff",
+					parts: [attachment],
 					agent: "code",
 					model: "acme/fast-1",
 					variant: "high",

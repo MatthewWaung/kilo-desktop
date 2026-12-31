@@ -13,7 +13,10 @@ function renderer() {
 }
 
 describe("renderer kernel: dropped files", () => {
-	it("knows no paths without a host (browser mode)", () => {
-		expect(renderer().pathForFile(new File(["x"], "project"))).toBeNull();
+	it("knows no local paths or source grants without a host (browser mode)", async () => {
+		const kernel = renderer();
+		const file = new File(["x"], "project");
+		expect(kernel.pathForFile(file)).toBeNull();
+		await expect(kernel.fileSourceToken(file)).resolves.toBeNull();
 	});
 });

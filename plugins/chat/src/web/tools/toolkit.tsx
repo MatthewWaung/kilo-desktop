@@ -16,7 +16,9 @@ import {
 	type ToolCallStatus,
 	type ToolCategory,
 	type ToolRendererImplementation,
+	type ToolRendererProps,
 } from "../../contracts";
+import { useChatReading } from "../reading/chat-reading";
 import { useResolvedToolCallStatus } from "../interactions/PendingInteractionsContext";
 import { setHostableMcpApps, type HostableMcpApp } from "../mcp-apps/mcp-app-registry";
 import { toToolCallProps, type ToolCallProps } from "./tool-call";
@@ -25,6 +27,7 @@ import { getMcpRendererLocalName, setContributedToolCategories } from "./tool-ca
 import { ToolCallFallback } from "./tool-ui-inline";
 
 type RendererContribution = Contribution<typeof ToolRenderer>;
+type ScopedToolCallProps = ToolCallProps & Pick<ToolRendererProps, "chatId" | "workSessionId">;
 
 const selectComponent = (implementation: ToolRendererImplementation) => implementation.component;
 
@@ -44,11 +47,11 @@ export const toolNameOf = (tool: string): string =>
 function rendererChain(
 	contributions: readonly RendererContribution[],
 	index = 0,
-): ComponentType<ToolCallProps> {
+): ComponentType<ScopedToolCallProps> {
 	const contribution = contributions[index];
 	if (!contribution) return ToolCallFallback;
 	const Original = rendererChain(contributions, index + 1);
-	const Rendered: FC<ToolCallProps> = (props) => (
+	const Rendered: FC<ScopedToolCallProps> = (props) => (
 		<RenderContribution
 			contribution={contribution}
 			props={{ ...props, Original }}
@@ -63,15 +66,19 @@ function ResolvedToolRenderer({
 	Chain,
 	part,
 }: {
-	Chain: ComponentType<ToolCallProps>;
+	Chain: ComponentType<ScopedToolCallProps>;
 	part: ToolCallMessagePartProps;
 }) {
 	const status = useResolvedToolCallStatus(part.status, part.toolCallId);
-	return <Chain {...toToolCallProps(part, status)} />;
+	const reading = useChatReading();
+	const scope = reading?.chatId
+		? { chatId: reading.chatId, workSessionId: reading.workSessionId }
+		: {};
+	return <Chain {...toToolCallProps(part, status)} {...scope} />;
 }
 
 /** A chain as the transcript's tool-call part renders it, handed kilo.chat's tool-call shape. */
-function partRenderer(Chain: ComponentType<ToolCallProps>): ToolCallMessagePartComponent {
+function partRenderer(Chain: ComponentType<ScopedToolCallProps>): ToolCallMessagePartComponent {
 	const Part: ToolCallMessagePartComponent = (part) => (
 		<ResolvedToolRenderer Chain={Chain} part={part} />
 	);

@@ -94,6 +94,7 @@ export async function bootKernel(
 			platform: bridge.platform,
 			transport: createBridgeTransport(bridge),
 			pathForFile: (file) => bridge.getPathForFile(file),
+			fileSourceToken: (file) => bridge.getFileSourceToken(file),
 			registrations: [...registrations, ...userPlugins],
 			logger: consoleLogger,
 		});

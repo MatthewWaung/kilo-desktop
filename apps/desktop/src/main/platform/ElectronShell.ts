@@ -1,3 +1,4 @@
+import { lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 
 import { clipboard, shell, type Clipboard, type Shell } from "electron";
@@ -40,6 +41,28 @@ export class ElectronShell {
 		try {
 			this.electronShell.showItemInFolder(filePath);
 			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	/** Called only by main plugins after authorizing a document, never by a window. */
+	async openDocument(filePath: string): Promise<boolean> {
+		if (
+			!path.isAbsolute(filePath) ||
+			path.extname(filePath).toLowerCase() !== ".xlsx" ||
+			/\p{Cc}/u.test(filePath) ||
+			(process.platform === "win32" &&
+				(filePath.startsWith("\\\\.\\") ||
+					filePath.startsWith("\\\\?\\") ||
+					filePath.slice(2).includes(":")))
+		)
+			return false;
+		try {
+			const canonical = await realpath(filePath);
+			if (path.relative(filePath, canonical) !== "" || !(await lstat(canonical)).isFile())
+				return false;
+			return (await this.electronShell.openPath(canonical)) === "";
 		} catch {
 			return false;
 		}

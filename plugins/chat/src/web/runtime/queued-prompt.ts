@@ -1,4 +1,4 @@
-import type { AppendMessage } from "@assistant-ui/react";
+import { MessageNotSentError, type AppendMessage } from "@assistant-ui/react";
 import {
 	resolveFileMediaType,
 	resolveImageMediaType,
@@ -13,6 +13,7 @@ import {
 	type QueuedPrompt,
 } from "../../contracts";
 import { slashCommandFromPromptArgs } from "../slash-commands/kilo-slash-command";
+import { isLocalAttachmentPart } from "./attachment-adapter";
 import type { PromptOptions, PromptPart } from "./prompt-options";
 
 /** Above this, an image attachment shows in the queue as a file, not its picture. */
@@ -21,7 +22,13 @@ const MAX_PREVIEW_IMAGE_LENGTH = 256 * 1024;
 /** What a queued prompt needs from the window that queues it. */
 export type QueuePromptOptions = Pick<
 	PromptOptions,
-	"getAgent" | "getModel" | "getVariant" | "getSystem" | "getKnownCommandNames" | "resolveParts"
+	| "getAgent"
+	| "getModel"
+	| "getVariant"
+	| "getSystem"
+	| "getKnownCommandNames"
+	| "resolveParts"
+	| "resolveAttachments"
 >;
 
 /** What a queued prompt is made from: the message's content and attachments. */
@@ -145,6 +152,17 @@ export async function prepareText(
 	};
 }
 
+async function prepareAttachments(
+	parts: readonly PromptPart[],
+	chatId: string,
+	options: QueuePromptOptions,
+) {
+	if (!parts.some(isLocalAttachmentPart)) return parts;
+	if (!options.resolveAttachments)
+		throw new MessageNotSentError("Local attachments are unavailable.");
+	return options.resolveAttachments(parts, chatId);
+}
+
 /**
  * The message as a prompt the queue can send later from main: what the
  * composer holds now (agent, model, variant), the chat's system prompt, its
@@ -156,9 +174,10 @@ export async function prepareQueuedPrompt(
 	chatId: string,
 	options: QueuePromptOptions,
 ): Promise<QueuedPrompt> {
-	const [text, system] = await Promise.all([
+	const [text, system, attachments] = await Promise.all([
 		prepareText(messageText(message), options),
 		options.getSystem?.(chatId),
+		prepareAttachments(fileParts(message), chatId, options),
 	]);
 	const agent = options.getAgent?.();
 	const model = options.getModel?.();
@@ -166,7 +185,7 @@ export async function prepareQueuedPrompt(
 	const preview = attachmentPreview(message);
 	return {
 		...text,
-		attachmentParts: toQueuedParts(fileParts(message)),
+		attachmentParts: toQueuedParts(attachments),
 		...(preview ? { attachmentPreview: preview } : {}),
 		...(agent ? { agent } : {}),
 		...(model ? { model: { aiProviderId: model.providerID, modelId: model.modelID } } : {}),

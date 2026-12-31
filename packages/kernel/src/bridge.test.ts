@@ -15,6 +15,7 @@ function fakeBridge(results: Record<string, unknown> = {}) {
 		},
 		onShortcut: () => () => {},
 		getPathForFile: () => null,
+		getFileSourceToken: async () => null,
 	};
 	return { bridge, deliver: (channel: string, payload: unknown) => deliver?.(channel, payload) };
 }

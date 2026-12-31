@@ -19,7 +19,7 @@ import {
 	type PluginSdk,
 } from "@kilo-desktop/kernel";
 
-import { readPickedFiles } from "./file-picker.js";
+import { FileSourceGrants, readPickedFiles } from "./file-picker.js";
 
 type ThemeSource = "system" | "light" | "dark";
 type UpdaterActionResult = { readonly accepted: boolean; readonly state: unknown };
@@ -30,6 +30,7 @@ export type NativeChrome = { readonly light: ChromeColors; readonly dark: Chrome
 export interface HostPrimitiveDeps {
 	readonly focusedWindow: () => BrowserWindow | undefined;
 	readonly filePickerStartDirectory?: () => string | undefined | Promise<string | undefined>;
+	readonly fileSources?: FileSourceGrants;
 	readonly dialog: {
 		showOpenDialog(
 			window: BrowserWindow | undefined,
@@ -141,31 +142,35 @@ export function provideHostPrimitives(kernelSdk: PluginSdk, deps: HostPrimitiveD
 		},
 	}));
 
-	const filePickerStartDirectory = deps.filePickerStartDirectory;
-	if (filePickerStartDirectory) {
-		kernelSdk.domainObjects.provide(KernelFilePicker, () => ({
-			initialState: {},
-			methods: {
-				pick: async ({ extensions }) => {
-					const window = deps.focusedWindow();
-					const defaultPath = await filePickerStartDirectory();
-					const result = await deps.dialog.showOpenDialog(window, {
-						...(defaultPath ? { defaultPath } : {}),
-						properties: ["openFile", "multiSelections"],
-						...(extensions?.length
-							? {
-									filters: [
-										{ name: "Supported files", extensions },
-										{ name: "All files", extensions: ["*"] },
-									],
-								}
-							: {}),
-					});
-					return readPickedFiles(result.canceled ? [] : result.filePaths);
-				},
+	const fileSources = deps.fileSources ?? new FileSourceGrants();
+	kernelSdk.domainObjects.provide(KernelFilePicker, () => ({
+		initialState: {},
+		methods: {
+			pick: async ({ extensions }) => {
+				const window = deps.focusedWindow();
+				const defaultPath = await deps.filePickerStartDirectory?.();
+				const result = await deps.dialog.showOpenDialog(window, {
+					...(defaultPath ? { defaultPath } : {}),
+					properties: ["openFile", "multiSelections"],
+					...(extensions?.length
+						? {
+								filters: [
+									{ name: "Supported files", extensions },
+									{ name: "All files", extensions: ["*"] },
+								],
+							}
+						: {}),
+				});
+				return readPickedFiles(result.canceled ? [] : result.filePaths, fileSources);
 			},
-		}));
-	}
+			resolveSource: ({ token }, caller) => {
+				if (caller.process !== "main") {
+					throw new KernelError("PERMISSION_DENIED", "File sources are resolved in main only.");
+				}
+				return fileSources.resolve(token);
+			},
+		},
+	}));
 
 	kernelSdk.domainObjects.provide(KernelClipboard, () => ({
 		initialState: {},

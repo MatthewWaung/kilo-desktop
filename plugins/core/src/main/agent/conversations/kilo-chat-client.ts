@@ -46,6 +46,12 @@ export interface ChatPromptParams {
 export interface ChatCommandParams {
 	readonly command: string;
 	readonly arguments: string;
+	readonly parts?: readonly {
+		type: "file";
+		mime: string;
+		url: string;
+		filename?: string | undefined;
+	}[];
 	readonly agent?: string | undefined;
 	readonly model?: { readonly providerID: string; readonly modelID: string } | undefined;
 	readonly variant?: string | undefined;
@@ -672,6 +678,14 @@ export function createKiloChatClient(connection: ServerConnection): KiloChatClie
 						directory,
 						command: params.command,
 						arguments: params.arguments,
+						...(params.parts?.length
+							? {
+									parts: params.parts.map(({ filename, ...part }) => ({
+										...part,
+										...(filename !== undefined ? { filename } : {}),
+									})),
+								}
+							: {}),
 						...(params.agent ? { agent: params.agent } : {}),
 						...(params.model
 							? { model: `${params.model.providerID}/${params.model.modelID}` }

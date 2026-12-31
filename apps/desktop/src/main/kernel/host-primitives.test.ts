@@ -1,4 +1,4 @@
-import { lstat, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -22,7 +22,7 @@ import {
 import { createMainKernel } from "@kilo-desktop/kernel/main";
 import { createTestHost, createTestKernelPair, testPlugin } from "@kilo-desktop/kernel/testing";
 
-import { windowsImportDirectory } from "./file-picker.js";
+import { FileSourceGrants, windowsImportDirectory } from "./file-picker.js";
 import { provideHostPrimitives, type HostPrimitiveDeps } from "./host-primitives.js";
 
 /** Consent saved like PreferencesStore: listeners hear effective consent; a build can force it off. */
@@ -216,9 +216,30 @@ describe("host primitives", () => {
 		try {
 			await writeFile(selected, "a,b");
 			const picker = kernel.sdkFor("acme.trusted").domainObjects.get(KernelFilePicker)!;
-			await expect(picker.methods.pick({ extensions: ["csv"] })).resolves.toEqual({
-				files: [{ name: "summary.csv", base64: "YSxi" }],
+			const selection = await picker.methods.pick({ extensions: ["csv"] });
+			expect(selection).toEqual({
+				files: [{ name: "summary.csv", base64: "YSxi", sourceToken: expect.any(String) }],
 				skipped: 0,
+			});
+			const { sourceToken: token } = selection.files[0]!;
+			const { dev, ino } = await lstat(selected, { bigint: true });
+			await expect(picker.methods.resolveSource({ token: token! })).resolves.toEqual({
+				path: selected,
+				identity: { deviceId: dev.toString(), inode: ino.toString() },
+			});
+			await expect(picker.methods.resolveSource({ token: selected })).resolves.toEqual({
+				path: null,
+			});
+			await expect(
+				kernel
+					.sdkFor("acme.plain")
+					.domainObjects.get(KernelFilePicker)!
+					.methods.resolveSource({ token: token! }),
+			).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+			await rename(selected, path.join(root, "original.csv"));
+			await writeFile(selected, "c,d");
+			await expect(picker.methods.resolveSource({ token: token! })).resolves.toEqual({
+				path: null,
 			});
 			expect(hostDeps.dialog.showOpenDialog).toHaveBeenCalledWith(undefined, {
 				defaultPath: initial,
@@ -237,6 +258,63 @@ describe("host primitives", () => {
 		} finally {
 			await kernel.stop();
 			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("resolves a captured native File only while the selected source remains valid", async () => {
+		const root = await mkdtemp(path.join(tmpdir(), "kilo-file-source-"));
+		const selected = path.join(root, "dropped.xlsx");
+		const sources = new FileSourceGrants();
+		const kernel = await boot(deps({ fileSources: sources }));
+		const picker = kernel.sdkFor("acme.trusted").domainObjects.get(KernelFilePicker)!;
+		try {
+			await writeFile(selected, "data");
+			const stats = await lstat(selected);
+			const lastModified = Math.trunc(stats.mtimeMs);
+			await expect(sources.capture(selected, 1, lastModified)).resolves.toBeNull();
+			await expect(sources.capture(selected, 4, lastModified - 1)).resolves.toBeNull();
+			await expect(sources.capture(root, 4, lastModified)).resolves.toBeNull();
+
+			const token = await sources.capture(selected, 4, lastModified);
+			expect(token).toEqual(expect.any(String));
+			await expect(picker.methods.resolveSource({ token: token! })).resolves.toMatchObject({
+				path: selected,
+			});
+			await expect(picker.methods.resolveSource({ token: token! })).resolves.toMatchObject({
+				path: selected,
+			});
+
+			const dateNow = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 2 * 60 * 60 * 1000);
+			try {
+				await expect(picker.methods.resolveSource({ token: token! })).resolves.toEqual({
+					path: null,
+				});
+			} finally {
+				dateNow.mockRestore();
+			}
+		} finally {
+			await kernel.stop();
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("never returns a source path to a renderer even with file-picker permission", async () => {
+		const trusted = testPlugin("acme.trusted", {
+			manifest: { permissions: { host: ["file-picker"] } },
+			entry: { register: () => {} },
+		});
+		const { main, renderer } = await createTestKernelPair({ main: [trusted], renderer: [trusted] });
+		try {
+			provideHostPrimitives(main.kernelSdk, deps());
+			await renderer.flush();
+			const picker = renderer.sdkFor("acme.trusted").domainObjects.get(KernelFilePicker)!;
+			await expect(picker.methods.pick({})).resolves.toEqual({ files: [], skipped: 0 });
+			await expect(picker.methods.resolveSource({ token: "source-token" })).rejects.toMatchObject({
+				code: "PERMISSION_DENIED",
+			});
+		} finally {
+			await renderer.deactivate();
+			await main.stop();
 		}
 	});
 

@@ -27,6 +27,8 @@ export interface KernelBridge {
 	/** Chords captured by main's shortcut capture for this window. */
 	onShortcut(listener: (chord: string) => void): () => void;
 	getPathForFile(file: File): string | null;
+	/** Grants a source only for an OS-backed File recognized by the preload. */
+	getFileSourceToken(file: File): Promise<string | null>;
 }
 
 /** The key of the window message a renderer posts to hand the preload a port for main. */

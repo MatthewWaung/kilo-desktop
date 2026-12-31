@@ -119,10 +119,30 @@ describe("withPromptOptions mentions", () => {
 
 		await wrapped.session.promptAsync({
 			sessionID: "ses_a",
-			parts: [{ type: "text", text: "/init" }],
+			parts: [
+				{ type: "text", text: "/init" },
+				{
+					type: "file",
+					mime: "text/plain",
+					filename: "Budget.xlsx",
+					url: "data:text/plain;base64,V29ya2Jvb2s=",
+				},
+			],
 		} as never);
 
-		expect(command).toHaveBeenCalled();
+		expect(command).toHaveBeenCalledWith(
+			expect.objectContaining({
+				command: "init",
+				parts: [
+					{
+						type: "file",
+						mime: "text/plain",
+						filename: "Budget.xlsx",
+						url: "data:text/plain;base64,V29ya2Jvb2s=",
+					},
+				],
+			}),
+		);
 		expect(onPrompted).toHaveBeenCalledWith("ses_a");
 	});
 

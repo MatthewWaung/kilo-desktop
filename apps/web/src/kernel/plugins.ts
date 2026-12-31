@@ -23,6 +23,8 @@ import marketplaceManifest from "@kilo-desktop/plugin-marketplace/plugin.json";
 import { marketplaceWebEntry } from "@kilo-desktop/plugin-marketplace/web";
 import notebookManifest from "@kilo-desktop/plugin-notebook/plugin.json";
 import { notebookWebEntry } from "@kilo-desktop/plugin-notebook/web";
+import officeManifest from "@kilo-desktop/plugin-office/plugin.json";
+import { officeWebEntry } from "@kilo-desktop/plugin-office/web";
 import pagesManifest from "@kilo-desktop/plugin-pages/plugin.json";
 import { pagesWebEntry } from "@kilo-desktop/plugin-pages/web";
 import shellManifest from "@kilo-desktop/plugin-shell/plugin.json";
@@ -44,6 +46,7 @@ export const WEB_ENTRIES: Readonly<Record<string, PluginEntry>> = {
 	[terminalManifest.id]: terminalWebEntry,
 	[browserManifest.id]: browserWebEntry,
 	[notebookManifest.id]: notebookWebEntry,
+	[officeManifest.id]: officeWebEntry,
 	[marketplaceManifest.id]: marketplaceWebEntry,
 	[localInferenceManifest.id]: localInferenceWebEntry,
 	[environmentsManifest.id]: environmentsWebEntry,

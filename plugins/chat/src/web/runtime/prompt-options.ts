@@ -1,6 +1,8 @@
+import { MessageNotSentError } from "@assistant-ui/react";
 import type { KiloClient } from "@kilocode/sdk/v2/client";
 
 import { slashCommandFromPromptArgs } from "../slash-commands/kilo-slash-command";
+import { isLocalAttachmentPart } from "./attachment-adapter";
 
 /**
  * Sent on every prompt and command so a slow Kilo snapshot waits silently
@@ -29,6 +31,11 @@ export interface PromptOptions {
 	readonly getKnownCommandNames?: () => readonly string[];
 	/** Turns the composer's mention chips into agent context (text and file parts). */
 	readonly resolveParts?: (parts: readonly PromptPart[]) => Promise<readonly PromptPart[]>;
+	/** Bind local attachments to the actual destination chat before sending. */
+	readonly resolveAttachments?: (
+		parts: readonly PromptPart[],
+		chatId: string | undefined,
+	) => Promise<readonly PromptPart[]>;
 	/** Loads the prompt's model first (a `model-source` that serves its provider). */
 	readonly prepareModel?: (model: PromptModelRef) => Promise<void>;
 	/** The server accepted a prompt or command for this chat. */
@@ -73,6 +80,14 @@ async function withOptions(
 		next = { ...next, parts: [...(await options.resolveParts(next.parts as PromptPart[]))] };
 	}
 	if (options.prepareModel && isModelRef(next.model)) await options.prepareModel(next.model);
+	if (Array.isArray(next.parts) && next.parts.some(isLocalAttachmentPart)) {
+		if (!options.resolveAttachments)
+			throw new MessageNotSentError("Local attachments are unavailable.");
+		next = {
+			...next,
+			parts: [...(await options.resolveAttachments(next.parts as PromptPart[], chatId))],
+		};
+	}
 	return next;
 }
 
@@ -81,10 +96,14 @@ function commandArgs(
 	draft: { command: string; arguments: string },
 ): Record<string, unknown> {
 	const model = commandModel(args.model);
+	const parts = Array.isArray(args.parts)
+		? (args.parts as PromptPart[]).filter((part) => part.type === "file")
+		: [];
 	return {
 		sessionID: args.sessionID,
 		command: draft.command,
 		arguments: draft.arguments,
+		...(parts.length > 0 ? { parts } : {}),
 		...(args.agent !== undefined ? { agent: args.agent } : {}),
 		...(model !== undefined ? { model } : {}),
 		...(args.variant !== undefined ? { variant: args.variant } : {}),

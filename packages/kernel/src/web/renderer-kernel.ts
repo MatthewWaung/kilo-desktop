@@ -26,6 +26,7 @@ export interface RendererKernelOptions extends Omit<
 	readonly window?: Omit<RendererWindow, "id">;
 	/** The local path of a file dropped on the window, where the host can tell. */
 	readonly pathForFile?: (file: File) => string | null;
+	readonly fileSourceToken?: (file: File) => Promise<string | null>;
 }
 
 export interface RendererKeyboard {
@@ -49,6 +50,8 @@ export interface RendererKernel extends Kernel {
 	readonly keyboard: RendererKeyboard;
 	/** The local path of a dropped file; null in browser mode. */
 	pathForFile(file: File): string | null;
+	/** An opaque source grant for an OS-backed File; null in browser mode. */
+	fileSourceToken(file: File): Promise<string | null>;
 }
 
 /**
@@ -132,5 +135,6 @@ export function createRendererKernel(options: RendererKernelOptions): RendererKe
 		commands,
 		keyboard,
 		pathForFile: (file) => options.pathForFile?.(file) ?? null,
+		fileSourceToken: async (file) => options.fileSourceToken?.(file) ?? null,
 	};
 }

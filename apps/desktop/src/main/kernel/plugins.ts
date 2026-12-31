@@ -27,6 +27,8 @@ import nvidiaManifest from "@kilo-desktop/plugin-nvidia/plugin.json";
 import { nvidiaMainEntry } from "@kilo-desktop/plugin-nvidia/main";
 import notebookManifest from "@kilo-desktop/plugin-notebook/plugin.json";
 import { notebookMainEntry } from "@kilo-desktop/plugin-notebook/main";
+import officeManifest from "@kilo-desktop/plugin-office/plugin.json";
+import { officeMainEntry } from "@kilo-desktop/plugin-office/main";
 import shellManifest from "@kilo-desktop/plugin-shell/plugin.json";
 import { shellMainEntry } from "@kilo-desktop/plugin-shell/main";
 import terminalManifest from "@kilo-desktop/plugin-terminal/plugin.json";
@@ -47,6 +49,7 @@ export const MAIN_ENTRIES: Readonly<Record<string, PluginEntry>> = {
 	[terminalManifest.id]: terminalMainEntry,
 	[browserManifest.id]: browserMainEntry,
 	[notebookManifest.id]: notebookMainEntry,
+	[officeManifest.id]: officeMainEntry,
 	[marketplaceManifest.id]: marketplaceMainEntry,
 	[localInferenceManifest.id]: localInferenceMainEntry,
 	[environmentsManifest.id]: environmentsMainEntry,

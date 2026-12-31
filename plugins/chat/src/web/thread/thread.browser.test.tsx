@@ -239,7 +239,7 @@ describe("the transcript", () => {
 				...sent,
 				parts: [
 					...sent.parts,
-					...[longName, "Summary.pptx", "Expenses.xlsx"].map((filename, index) => ({
+					...[longName, "Summary.pptx", "Expenses.xlsx", "Archive.xls"].map((filename, index) => ({
 						id: `msg_1_f${index}`,
 						sessionID: "ses_a",
 						messageID: "msg_1",
@@ -258,9 +258,16 @@ describe("the transcript", () => {
 		await expect
 			.element(tiles.filter({ hasText: "PowerPoint" }).getByTestId("chat-attachment-filename"))
 			.toHaveTextContent("Summary.pptx");
-		await expect
-			.element(tiles.filter({ hasText: "Excel" }).getByTestId("chat-attachment-filename"))
-			.toHaveTextContent("Expenses.xlsx");
+		for (const [type, filename] of [
+			["XLSX", "Expenses.xlsx"],
+			["XLS", "Archive.xls"],
+		] as const) {
+			const tile = tiles.filter({ has: page.getByRole("img", { name: type, exact: true }) });
+			await expect
+				.element(tile.getByTestId("chat-attachment-filename"))
+				.toHaveTextContent(filename);
+			await expect.element(tile.getByText("Excel", { exact: true })).not.toBeInTheDocument();
+		}
 
 		const details = page.getByTestId("chat-attachment-details");
 		await word.hover();

@@ -16,6 +16,7 @@ import { agentAction } from "../selection/kilo-agent-selector";
 import { chatOnlyModelAction } from "../selection/chat-only-model-badge";
 import { approvalAction } from "../selection/kilo-approval-selector";
 import { KiloModelSelectorContent, KiloModelTrigger } from "../selection/kilo-model-selector";
+import { pickedAttachmentSources } from "../runtime/attachment-source";
 import {
 	unavailableFoldersDraftAction,
 	unavailableFoldersFooterAction,
@@ -53,12 +54,12 @@ function attachmentExtensions(accept: string): string[] {
 }
 
 function addPickedAttachments(
-	files: readonly { name: string; base64: string }[],
+	files: readonly { name: string; base64: string; sourceToken?: string | undefined }[],
 	addAttachment: (file: File) => Promise<unknown>,
 ): Promise<boolean> {
 	// Decode and add each file in selection order without materializing every File at once.
 	return files.reduce(
-		(previous, { name, base64 }) =>
+		(previous, { name, base64, sourceToken }) =>
 			previous.then((rejected) => {
 				const bytes = atob(base64);
 				const extension = name.split(".").pop()?.toLowerCase() ?? "";
@@ -68,6 +69,7 @@ function addPickedAttachments(
 				const file = new File([Uint8Array.from(bytes, (byte) => byte.charCodeAt(0))], name, {
 					type,
 				});
+				if (sourceToken) pickedAttachmentSources.set(file, sourceToken);
 				return addAttachment(file).then(
 					() => rejected,
 					() => true,

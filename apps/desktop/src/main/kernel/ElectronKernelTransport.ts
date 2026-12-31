@@ -27,6 +27,13 @@ export const KERNEL_IPC = {
 	event: "kernel:event",
 	port: "kernel:port",
 } as const;
+export const FILE_SOURCE_CHANNEL = "kernel:file-source";
+
+const fileSourcePayload = z.object({
+	path: z.string().min(1).max(32_767),
+	size: z.number().int().nonnegative(),
+	lastModified: z.number().int(),
+});
 
 type PortHandler = (
 	channel: string,
@@ -77,7 +84,24 @@ export class ElectronKernelTransport implements KernelTransport {
 		this.#onUnexpectedError = onUnexpectedError;
 	}
 
-	install(): () => void {
+	install(
+		captureFileSource?: (
+			path: string,
+			size: number,
+			lastModified: number,
+		) => Promise<string | null>,
+	): () => void {
+		// Deliberately outside the generic kernel envelope: only the isolated
+		// preload invokes this channel, after Electron has authenticated a File.
+		if (captureFileSource) {
+			this.#ipcMain.handle(FILE_SOURCE_CHANNEL, async (event, raw: unknown) => {
+				if (!this.#originOf(event) || event.senderFrame !== event.sender.mainFrame) return null;
+				const parsed = fileSourcePayload.safeParse(raw);
+				if (!parsed.success) return null;
+				const { path, size, lastModified } = parsed.data;
+				return captureFileSource(path, size, lastModified);
+			});
+		}
 		this.#ipcMain.handle(KERNEL_IPC.request, async (event, raw: unknown) => {
 			const from = this.#originOf(event);
 			const parsed = envelope.safeParse(raw);
@@ -112,6 +136,7 @@ export class ElectronKernelTransport implements KernelTransport {
 		};
 		this.#ipcMain.on(KERNEL_IPC.port, onPort);
 		return () => {
+			if (captureFileSource) this.#ipcMain.removeHandler(FILE_SOURCE_CHANNEL);
 			this.#ipcMain.removeHandler(KERNEL_IPC.request);
 			this.#ipcMain.removeListener(KERNEL_IPC.message, onMessage);
 			this.#ipcMain.removeListener(KERNEL_IPC.port, onPort);

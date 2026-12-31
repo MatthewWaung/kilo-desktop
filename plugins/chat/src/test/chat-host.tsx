@@ -228,7 +228,7 @@ export async function renderAgentPane(options: ChatHostOptions = {}) {
 				if (pickFiles) {
 					main.kernelSdk.domainObjects.provide(KernelFilePicker, () => ({
 						initialState: {},
-						methods: { pick: pickFiles },
+						methods: { pick: pickFiles, resolveSource: async () => ({ path: null }) },
 					}));
 				}
 				main.kernelSdk.domainObjects.provide(KernelClipboard, () => ({
