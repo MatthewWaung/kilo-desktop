@@ -3,6 +3,51 @@ import { describe, expect, it, vi } from "vitest";
 import { KiloAttachmentAdapter } from "./attachment-adapter";
 
 describe("KiloAttachmentAdapter", () => {
+	it("applies the smaller limit when the desktop cannot grant access to a dropped file", async () => {
+		const report = vi.fn();
+		const handler = {
+			extensions: ["xlsx"],
+			mediaType: "test/xlsx",
+			maxBytes: 1024 ** 3,
+			maxBytesWithoutSource: 128 * 1024 ** 2,
+			async attach() {
+				return "reference";
+			},
+		};
+		const adapter = new KiloAttachmentAdapter(() => [handler], undefined, report);
+		const file = new File([], "账单.xlsx");
+		Object.defineProperty(file, "size", { value: 128 * 1024 ** 2 + 1 });
+		await expect(adapter.add({ file })).rejects.toThrow(/128 MiB/);
+		expect(report).toHaveBeenCalledWith(expect.stringMatching(/账单.xlsx.*128 MiB.*(拆分|split)/i));
+		const granted = new KiloAttachmentAdapter(
+			() => [handler],
+			async () => "grant",
+		);
+		await expect(granted.add({ file })).resolves.toMatchObject({ name: file.name });
+	});
+
+	it("explains how to split a file above the handler's limit even on drop", async () => {
+		const report = vi.fn();
+		const adapter = new KiloAttachmentAdapter(
+			() => [
+				{
+					extensions: ["xlsx"],
+					mediaType: "test/xlsx",
+					maxBytes: 1024 ** 3,
+					async attach() {
+						return "reference";
+					},
+				},
+			],
+			undefined,
+			report,
+		);
+		const file = new File([], "账单.xlsx");
+		Object.defineProperty(file, "size", { value: 1024 ** 3 + 1 });
+		await expect(adapter.add({ file })).rejects.toThrow(/1 GiB/);
+		expect(report).toHaveBeenCalledWith(expect.stringMatching(/账单.xlsx.*1 GiB.*(拆分|split)/i));
+	});
+
 	it("reads a file when it is added, so a send has nothing left to prepare", async () => {
 		const adapter = new KiloAttachmentAdapter();
 

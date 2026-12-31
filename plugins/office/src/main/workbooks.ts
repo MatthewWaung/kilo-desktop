@@ -4,7 +4,11 @@ import { link, lstat, mkdtemp, open, realpath, rm, stat } from "node:fs/promises
 import { basename, dirname, extname, isAbsolute, join } from "node:path";
 import { KernelError } from "@kilo-desktop/kernel";
 import type { z } from "zod";
-import { MAX_WORKBOOK_BYTES, isLegacyWorkbookName } from "../contracts";
+import { MAX_LOCAL_WORKBOOK_BYTES, MAX_WORKBOOK_BYTES, isLegacyWorkbookName } from "../contracts";
+import { StreamWorkbook } from "./stream-workbook";
+import { splitMessage } from "./stream-archive";
+import type { FileHandle } from "node:fs/promises";
+import type { BigIntStats } from "node:fs";
 import type {
 	ExcelChange,
 	WorkbookScope,
@@ -20,16 +24,17 @@ import {
 	newWorkbook,
 	readRange,
 	sheetsOf,
+	WorkbookCapacityError,
 } from "./excel";
 import { loadLegacyWorkbook } from "./legacy-excel";
 import type { SavedWorkbookFile } from "./saved-outputs";
 import { publishWorkbookChanges, type WorkbookPublishOptions } from "./workbook-publish";
 
-const maxFileBytes = MAX_WORKBOOK_BYTES;
+const smallWorkbookBytes = 8 * 1024 * 1024;
 const maxDrafts = 8;
 const maxChanges = 200;
 
-type Workbook = Awaited<ReturnType<typeof loadWorkbook>>;
+type Workbook = Awaited<ReturnType<typeof loadWorkbook>> | StreamWorkbook;
 type FileIdentity = SavedWorkbookFile["identity"];
 const sameIdentity = (a: FileIdentity, b: FileIdentity) =>
 	a.deviceId === b.deviceId && a.inode === b.inode;
@@ -37,7 +42,7 @@ type Snapshot = {
 	selectedPath: string;
 	path: string;
 	version: string;
-	bytes: Buffer;
+	bytes?: Buffer;
 	identity: FileIdentity;
 };
 type ApplyOptions = Pick<
@@ -102,6 +107,35 @@ function checkPath(path: string, mode: "source" | "destination" = "source") {
 	}
 }
 
+const fingerprint = (entry: BigIntStats) =>
+	`${entry.dev}:${entry.ino}:${entry.size}:${entry.mtimeNs}:${entry.ctimeNs}`;
+
+async function useSource<T>(source: Snapshot, run: (file: FileHandle) => Promise<T>) {
+	const file = await open(
+		source.path,
+		constants.O_RDONLY |
+			(process.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK),
+	);
+	try {
+		const verify = async () => {
+			const current = await file.stat({ bigint: true });
+			if (
+				!current.isFile() ||
+				fingerprint(current) !== source.version ||
+				!samePath(await realpath(source.selectedPath), source.path) ||
+				fingerprint(await lstat(source.path, { bigint: true })) !== fingerprint(current)
+			)
+				throw sourceChanged();
+		};
+		await verify();
+		const result = await run(file);
+		await verify();
+		return result;
+	} finally {
+		await file.close();
+	}
+}
+
 async function snapshot(
 	path: string,
 	authorize?: Authorize,
@@ -113,12 +147,20 @@ async function snapshot(
 		checkPath(resolved);
 		await authorize?.(resolved);
 		const incoming = await lstat(resolved, { bigint: true });
-		if (!incoming.isFile() || incoming.size > BigInt(maxFileBytes) || incoming.size === 0n) {
-			throw invalid("Select a non-empty workbook no larger than 8 MiB.");
-		}
-		const fingerprint = (entry: typeof incoming) =>
-			`${entry.dev}:${entry.ino}:${entry.size}:${entry.mtimeNs}:${entry.ctimeNs}`;
+		if (!isXlsx(resolved) && incoming.size > BigInt(MAX_WORKBOOK_BYTES))
+			throw invalid("旧版 .xls 超过 128 MiB，请拆分文件后重新添加。");
+		if (incoming.size > BigInt(MAX_LOCAL_WORKBOOK_BYTES))
+			throw invalid(`文件超过 1 GiB。${splitMessage}`);
+		if (!incoming.isFile() || incoming.size === 0n) throw invalid("请选择非空工作簿。");
 		const before = fingerprint(incoming);
+		const identity = { deviceId: String(incoming.dev), inode: String(incoming.ino) };
+		if (
+			isXlsx(resolved) &&
+			(incoming.size > BigInt(smallWorkbookBytes) || (expected && !expected.bytes))
+		) {
+			await authorize?.(resolved);
+			return { selectedPath: path, path: resolved, version: before, identity };
+		}
 		if (
 			expected &&
 			(!samePath(resolved, expected.path) || !expected.version.startsWith(`${before}:`))
@@ -144,7 +186,7 @@ async function snapshot(
 				selectedPath: path,
 				path: resolved,
 				version: `${before}:${createHash("sha256").update(bytes).digest("hex")}`,
-				identity: { deviceId: String(incoming.dev), inode: String(incoming.ino) },
+				identity,
 				bytes,
 			};
 		} finally {
@@ -158,12 +200,17 @@ async function snapshot(
 
 async function prepareSourceChanges(source: { bytes: Buffer }, changes: ExcelChange[]) {
 	const edited = await editWorkbook(source.bytes, changes);
-	if (edited.bytes.length > maxFileBytes) throw invalid("The edited workbook would exceed 8 MiB.");
+	if (edited.bytes.length > MAX_WORKBOOK_BYTES)
+		throw invalid("编辑后的工作簿超出内存处理上限。请减少本次修改的行数，或拆分文件后重试。");
 	return edited;
 }
 
-async function prepareChanges(source: Draft["source"], changes: ExcelChange[]) {
-	if (source) return prepareSourceChanges(source, changes);
+async function prepareChanges(draft: Draft, changes: ExcelChange[], signal?: AbortSignal) {
+	const { source, workbook: current } = draft;
+	if (source?.bytes && current instanceof StreamWorkbook)
+		return current.write(source.bytes, undefined, changes, signal);
+	if (source?.bytes) return prepareSourceChanges({ bytes: source.bytes }, changes);
+	if (source) throw invalid("Use the workbook edit tool to save a large workbook.");
 	const workbook = newWorkbook();
 	applyChanges(workbook, changes);
 	return { workbook, bytes: undefined };
@@ -174,7 +221,8 @@ function summary(draft: Draft): WorkbookSummary {
 		id: draft.id,
 		name: draft.name,
 		revision: draft.revision,
-		sheets: sheetsOf(draft.workbook),
+		sheets:
+			draft.workbook instanceof StreamWorkbook ? draft.workbook.names : sheetsOf(draft.workbook),
 		changed: draft.savedRevision === draft.revision ? 0 : draft.changes.length,
 		changes: draft.changes.slice(-20).map((change) => {
 			switch (change.kind) {
@@ -186,6 +234,8 @@ function summary(draft: Draft): WorkbookSummary {
 					return `${change.sheet}!${change.column}: copy width from ${change.sourceColumn}`;
 				case "fillFormula":
 					return `${change.sheet}!${change.range}: fill formula`;
+				case "fillValue":
+					return `${change.sheet}!${change.range}: fill value`;
 				case "formula":
 					return `${change.sheet}!${change.address}: set formula`;
 				case "cell":
@@ -206,7 +256,7 @@ function summary(draft: Draft): WorkbookSummary {
 }
 
 /**
- * A draft is an in-memory workbook snapshot plus a journal owned by one chat.
+ * A draft holds a small snapshot or a version-pinned local workbook and a journal owned by one chat.
  * Edits to an attachment patch its original package before committing. An authorized file stays
  * pinned to its snapshot until publication succeeds; if redirected to a copy,
  * subsequent edits follow that copy. Byte-only drafts never acquire a path
@@ -251,7 +301,12 @@ export class WorkbookDrafts {
 		scope: WorkbookScope,
 		path: string,
 		checkScope: () => void = () => {},
-		selection?: { name: string; bytes: Buffer; identity: FileIdentity },
+		selection?: {
+			name: string;
+			bytes?: Buffer | undefined;
+			identity: FileIdentity;
+			version?: string | undefined;
+		},
 	) {
 		const source = await snapshot(path);
 		if (
@@ -259,7 +314,8 @@ export class WorkbookDrafts {
 			(basename(path) !== selection.name ||
 				source.identity.deviceId !== selection.identity.deviceId ||
 				source.identity.inode !== selection.identity.inode ||
-				!source.bytes.equals(selection.bytes))
+				(selection.version && !source.version.startsWith(selection.version)) ||
+				(selection.bytes && !source.bytes?.equals(selection.bytes)))
 		)
 			throw sourceChanged();
 		const existing = () =>
@@ -274,13 +330,15 @@ export class WorkbookDrafts {
 		checkScope();
 		const opened = existing();
 		if (opened) return summary(opened);
-		const workbook = await loadSource(path, source.bytes);
+		const workbook = await loadLocal(source);
 		checkScope();
 		const concurrent = existing();
 		return concurrent ? summary(concurrent) : this.add(scope, basename(path), workbook, source);
 	}
 
 	async importBytes(scope: WorkbookScope, name: string, bytes: Buffer, checkScope: () => void) {
+		if (bytes.length > MAX_WORKBOOK_BYTES)
+			throw invalid("附件超过 128 MiB，请拆分文件后重新添加。");
 		const version = createHash("sha256").update(bytes).digest("hex");
 		const existing = () =>
 			[...this.drafts.values()].find(
@@ -290,7 +348,7 @@ export class WorkbookDrafts {
 		checkScope();
 		const opened = existing();
 		if (opened) return summary(opened);
-		const workbook = await loadSource(name, bytes);
+		const workbook = await loadBytes(name, bytes);
 		checkScope();
 		const concurrent = existing();
 		return concurrent ? summary(concurrent) : this.add(scope, name, workbook, { bytes, version });
@@ -311,8 +369,14 @@ export class WorkbookDrafts {
 		return [...this.drafts.values()].filter((draft) => sameScope(scope, draft.scope)).map(summary);
 	}
 
-	read(scope: WorkbookScope, input: z.output<typeof workbookReadSchema>) {
-		return readRange(this.get(scope, input.id).workbook, input.sheet, input.range);
+	read(scope: WorkbookScope, input: z.output<typeof workbookReadSchema>, signal?: AbortSignal) {
+		const { workbook, source, editedBytes } = this.get(scope, input.id);
+		if (workbook instanceof StreamWorkbook && hasPath(source))
+			return useSource(source, (file) => workbook.read(file, input.sheet, input.range, signal));
+		if (workbook instanceof StreamWorkbook && source?.bytes)
+			return workbook.read(editedBytes ?? source.bytes, input.sheet, input.range, signal);
+		if (workbook instanceof StreamWorkbook) throw sourceChanged();
+		return readRange(workbook, input.sheet, input.range);
 	}
 
 	private async withRevision<T>(
@@ -350,10 +414,21 @@ export class WorkbookDrafts {
 					"This draft has reached its change limit. Save it before adding more changes.",
 				);
 			if (hasPath(source)) {
+				const original = draft.workbook;
 				const publication = await publishWorkbookChanges({
 					...options,
 					source,
-					prepare: () => prepareSourceChanges(source, changes),
+					prepare: async () =>
+						original instanceof StreamWorkbook
+							? {
+									workbook: original,
+									write: async (output: FileHandle) => {
+										await useSource(source, (file) =>
+											original.write(file, output, changes, options.signal),
+										);
+									},
+								}
+							: prepareSourceChanges({ bytes: source.bytes! }, changes),
 					verifySource: async () => {
 						const current = await snapshot(source.selectedPath, undefined, source).catch(
 							(error) => {
@@ -367,25 +442,33 @@ export class WorkbookDrafts {
 				});
 				if (!publication)
 					return { workbook: summary(draft), saved: null, cancelled: true, file: null };
-				const {
-					receipt,
-					prepared: { workbook, bytes },
-				} = publication;
-				const hash = createHash("sha256").update(bytes).digest("hex");
-				const next = await snapshot(receipt.path).catch(() => null);
+				const { receipt, prepared } = publication;
+				const { hash } = receipt;
+				const next = await snapshot(
+					receipt.path,
+					undefined,
+					"write" in prepared ? source : undefined,
+				).catch(() => null);
 				// A later external update must never be adopted as the new editing baseline.
 				draft.source =
-					next?.bytes.equals(bytes) && sameIdentity(next.identity, receipt.identity)
+					next &&
+					sameIdentity(next.identity, receipt.identity) &&
+					(next.bytes
+						? next.version.endsWith(`:${hash}`)
+						: (await hashSource(next).catch(() => null)) === hash)
 						? next
 						: {
 								...source,
 								path: receipt.path,
 								selectedPath: receipt.path,
-								bytes,
+								...("bytes" in prepared ? { bytes: prepared.bytes } : {}),
 								version: "unavailable",
 							};
 				draft.redirected ||= receipt.kind === "copy";
-				draft.workbook = workbook;
+				draft.workbook =
+					"write" in prepared
+						? await useSource(draft.source, StreamWorkbook.open).catch(() => prepared.workbook)
+						: prepared.workbook;
 				delete draft.editedBytes;
 				draft.revision++;
 				draft.changes = [];
@@ -404,7 +487,7 @@ export class WorkbookDrafts {
 				};
 			}
 			options.onProgress({ kind: "preparing" });
-			const { workbook, bytes } = await prepareChanges(source, changes);
+			const { workbook, bytes } = await prepareChanges(draft, changes, options.signal);
 			options.checkScope();
 			if (options.signal?.aborted)
 				return { workbook: summary(draft), saved: null, cancelled: true, file: null };
@@ -428,7 +511,7 @@ export class WorkbookDrafts {
 				throw invalid(
 					"This draft has reached its change limit. Export a copy and select it as a new draft.",
 				);
-			const { workbook, bytes } = await prepareChanges(draft.source, changes);
+			const { workbook, bytes } = await prepareChanges(draft, changes);
 			checkScope();
 			draft.workbook = workbook;
 			if (bytes) draft.editedBytes = bytes;
@@ -459,9 +542,14 @@ export class WorkbookDrafts {
 					throw sourceChanged();
 			};
 			await verifySource();
-			const bytes =
-				draft.editedBytes ?? draft.source?.bytes ?? (await exportWorkbook(draft.workbook));
-			if (bytes.length > maxFileBytes) throw invalid("The exported workbook would exceed 8 MiB.");
+			let bytes = draft.editedBytes ?? draft.source?.bytes;
+			if (!bytes) {
+				if (draft.workbook instanceof StreamWorkbook)
+					throw invalid("Use the workbook edit tool to save a large workbook.");
+				bytes = await exportWorkbook(draft.workbook);
+			}
+			if (bytes.length > MAX_WORKBOOK_BYTES)
+				throw invalid("导出的文件超过 128 MiB，请拆分文件后重试。");
 			let staging: string | undefined;
 			try {
 				const parent = await realpath(dirname(destination));
@@ -479,7 +567,12 @@ export class WorkbookDrafts {
 					await file.close();
 				}
 				const prepared = await snapshot(candidate);
-				if (!prepared.bytes.equals(bytes))
+				const exported =
+					!prepared.bytes && !(draft.workbook instanceof StreamWorkbook)
+						? await StreamWorkbook.open(bytes)
+						: draft.workbook;
+				const hash = createHash("sha256").update(bytes).digest("hex");
+				if (prepared.bytes ? !prepared.bytes.equals(bytes) : (await hashSource(prepared)) !== hash)
 					throw invalid("Could not verify the workbook copy before export.");
 				await verifySource();
 				const currentParent = await stat(parent, { bigint: true });
@@ -497,14 +590,19 @@ export class WorkbookDrafts {
 				const outputFile: SavedWorkbookFile = {
 					path: target,
 					identity: prepared.identity,
-					hash: createHash("sha256").update(bytes).digest("hex"),
+					hash,
 				};
 				const saved = await snapshot(target).catch(() => null);
 				draft.source =
-					saved?.bytes.equals(bytes) && sameIdentity(saved.identity, prepared.identity)
+					saved &&
+					sameIdentity(saved.identity, prepared.identity) &&
+					(saved.bytes
+						? saved.bytes.equals(bytes)
+						: (await hashSource(saved).catch(() => null)) === hash)
 						? saved
 						: { ...prepared, selectedPath: target, path: target, version: "unavailable" };
 				draft.redirected = true;
+				draft.workbook = exported;
 				delete draft.editedBytes;
 				draft.changes = [];
 				draft.name = basename(target);
@@ -525,20 +623,56 @@ export class WorkbookDrafts {
 	}
 }
 
+async function hashSource(source: Snapshot) {
+	return useSource(source, async (handle) => {
+		const digest = createHash("sha256");
+		for await (const chunk of handle.createReadStream({ autoClose: false })) digest.update(chunk);
+		return digest.digest("hex");
+	});
+}
+
 export async function verifySavedWorkbook(file: SavedWorkbookFile) {
 	checkPath(file.path, "destination");
 	const current = await snapshot(file.path);
+	const hash = current.bytes ? current.version.split(":").at(-1) : await hashSource(current);
 	return (
 		samePath(current.path, file.path) &&
 		sameIdentity(current.identity, file.identity) &&
-		current.version.endsWith(`:${file.hash}`)
+		hash === file.hash
 	);
+}
+
+async function loadBytes(name: string, bytes: Buffer) {
+	if (isXlsx(name) && bytes.length > smallWorkbookBytes) return StreamWorkbook.open(bytes);
+	try {
+		return await loadSource(name, bytes);
+	} catch (error) {
+		if (!isXlsx(name) || !(error instanceof WorkbookCapacityError)) throw error;
+		return StreamWorkbook.open(bytes);
+	}
+}
+
+async function loadLocal(source: Snapshot) {
+	if (source.bytes) {
+		const workbook = await loadBytes(source.path, source.bytes);
+		if (!(workbook instanceof StreamWorkbook)) return workbook;
+		delete source.bytes;
+		source.version = source.version.slice(0, -65);
+	}
+	return useSource(source, StreamWorkbook.open);
 }
 
 export async function previewWorkbook(path: string, authorize: Authorize) {
 	await authorize(path);
-	const { bytes } = await snapshot(path, authorize);
-	const workbook = await loadSource(path, bytes);
+	const source = await snapshot(path, authorize);
+	const workbook = await loadLocal(source);
+	if (workbook instanceof StreamWorkbook) {
+		const rows = await useSource(source, (file) =>
+			workbook.read(file, workbook.names[0]!, "A1:H16"),
+		);
+		await authorize(path);
+		return { name: basename(path), sheets: workbook.names, rows };
+	}
 	const sheets = sheetsOf(workbook);
 	await authorize(path);
 	return {

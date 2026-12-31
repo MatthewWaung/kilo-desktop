@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { constants } from "node:fs";
+import type { FileHandle } from "node:fs/promises";
 import { link, lstat, mkdtemp, open, realpath, rename, rmdir, unlink } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join } from "node:path";
 import { KernelError } from "@kilo-desktop/kernel";
@@ -19,12 +21,19 @@ type WorkbookPublishContext = {
 	chooseCopy: (defaultName: string) => Promise<string | null>;
 };
 
-type PreparedWorkbook = WorkbookPublishContext & { bytes: Buffer };
-export type WorkbookPublishOptions<T extends { bytes: Buffer } = { bytes: Buffer }> =
-	WorkbookPublishContext & { prepare: () => Promise<T> };
+type Content = { bytes: Buffer } | { write: (file: FileHandle) => Promise<void> };
+type PreparedWorkbook = WorkbookPublishContext & Content;
+export type WorkbookPublishOptions<T extends Content = Content> = WorkbookPublishContext & {
+	prepare: () => Promise<T>;
+};
 
 type FileIdentity = { deviceId: string; inode: string };
-type WorkbookPublishResult = { path: string; kind: "original" | "copy"; identity: FileIdentity };
+type WorkbookPublishResult = {
+	path: string;
+	kind: "original" | "copy";
+	identity: FileIdentity;
+	hash: string;
+};
 
 const invalid = (message: string) => new KernelError("VALIDATION", message);
 const samePath = (a: string, b: string) =>
@@ -84,7 +93,7 @@ async function withPreparedWorkbook<T>(
 	publish: (
 		candidate: string,
 		directory: string,
-		verifyCandidate: () => Promise<FileIdentity>,
+		verifyCandidate: () => Promise<{ identity: FileIdentity; hash: string }>,
 	) => Promise<T>,
 	initialDirectory?: Directory,
 ): Promise<T> {
@@ -109,16 +118,28 @@ async function withPreparedWorkbook<T>(
 		const prepared = await (async () => {
 			try {
 				checkActive(options);
-				await file.writeFile(options.bytes);
+				if ("bytes" in options) await file.writeFile(options.bytes);
+				else await options.write(file);
 				checkActive(options);
 				await file.sync();
 				checkActive(options);
-				const bytes = Buffer.alloc(options.bytes.length);
-				const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
-				if (bytesRead !== bytes.length || !bytes.equals(options.bytes)) {
+				const info = await file.stat({ bigint: true });
+				const digest = createHash("sha256");
+				let size = 0;
+				for await (const chunk of file.createReadStream({ start: 0, autoClose: false })) {
+					checkActive(options);
+					size += chunk.length;
+					digest.update(chunk);
+				}
+				const hash = digest.digest("hex");
+				if (
+					BigInt(size) !== info.size ||
+					size === 0 ||
+					("bytes" in options && hash !== createHash("sha256").update(options.bytes).digest("hex"))
+				) {
 					throw invalid("Could not verify the workbook before saving.");
 				}
-				return await file.stat({ bigint: true });
+				return { info, hash };
 			} finally {
 				await file.close();
 			}
@@ -131,16 +152,19 @@ async function withPreparedWorkbook<T>(
 			}
 			const current = await lstat(candidate, { bigint: true });
 			if (
-				!sameEntry(prepared, current) ||
+				!sameEntry(prepared.info, current) ||
 				!current.isFile() ||
-				prepared.size !== current.size ||
-				prepared.mtimeNs !== current.mtimeNs ||
-				prepared.ctimeNs !== current.ctimeNs
+				prepared.info.size !== current.size ||
+				prepared.info.mtimeNs !== current.mtimeNs ||
+				prepared.info.ctimeNs !== current.ctimeNs
 			) {
 				throw invalid("The prepared workbook changed before saving.");
 			}
 			checkActive(options);
-			return { deviceId: String(prepared.dev), inode: String(prepared.ino) };
+			return {
+				identity: { deviceId: String(prepared.info.dev), inode: String(prepared.info.ino) },
+				hash: prepared.hash,
+			};
 		};
 		checkActive(options);
 		return await publish(candidate, directory, verifyCandidate);
@@ -219,14 +243,14 @@ async function writeOriginal(
 				throw invalid("The original workbook's folder changed. Select it again.");
 			}
 			options.onProgress({ kind: "writing-original" });
-			const identity = await verifyCandidate();
+			const verified = await verifyCandidate();
 			await checkOfficeOwnerFile(options);
 			await checkWritableSource(source, options);
 			await verifySource(options);
 			if (waitUntil !== undefined && performance.now() >= waitUntil) throw waitExpired;
 			// Atomic replacement is the commit point. A cancellation after it must not turn success into failure.
 			await rename(candidate, source);
-			return { kind: "original", path: source, identity };
+			return { kind: "original", path: source, ...verified };
 		},
 	);
 }
@@ -287,12 +311,12 @@ async function writeCopy(
 				if (samePath(options.source.path, path) || samePath(options.source.selectedPath, path)) {
 					throw invalid("The destination is the original workbook. Choose a new filename.");
 				}
-				const identity = await verifyCandidate();
+				const verified = await verifyCandidate();
 				await verifySourceForCopy(options, timedOut);
 				try {
 					// Named only at the commit point, and never over an existing file, link, or directory.
 					await link(candidate, path);
-					return { kind: "copy", path, identity };
+					return { kind: "copy", path, ...verified };
 				} catch (error) {
 					if (errorCode(error) !== "EEXIST") throw error;
 				}
@@ -346,9 +370,7 @@ async function writeFallback(
 	throw invalid("A file already exists at the destination. Choose a new filename.");
 }
 
-async function publishWithFallback<T extends { bytes: Buffer }>(
-	options: WorkbookPublishOptions<T>,
-) {
+async function publishWithFallback<T extends Content>(options: WorkbookPublishOptions<T>) {
 	const selectedParent = await readDirectory(dirname(options.source.selectedPath)).catch(
 		(error: unknown) => {
 			if (cannotWrite(error)) return undefined;
@@ -384,7 +406,7 @@ async function publishWithFallback<T extends { bytes: Buffer }>(
 	checkActive(options);
 	// Keep patch errors out of filesystem retries, and reuse the same patch if the file relocks.
 	const prepared = await options.prepare();
-	const ready = { ...options, bytes: prepared.bytes };
+	const ready = { ...options, ...prepared };
 	const publication =
 		preflight.kind === "fallback"
 			? preflight
@@ -396,7 +418,7 @@ async function publishWithFallback<T extends { bytes: Buffer }>(
 	return receipt ? { receipt, prepared } : null;
 }
 
-export async function publishWorkbookChanges<T extends { bytes: Buffer }>(
+export async function publishWorkbookChanges<T extends Content>(
 	options: WorkbookPublishOptions<T>,
 ) {
 	checkActive(options);

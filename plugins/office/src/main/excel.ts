@@ -74,14 +74,25 @@ const COMMON_RELATIONSHIPS = new Set(
 		.map((type) => `${REL_NS}/${type}`)
 		.concat(`${PKG_REL_NS}/metadata/core-properties`),
 );
-const ACTIVE_PART =
+export const ACTIVE_PART =
 	/(?:^|\/)(?:vba[^/]*|activex|embeddings|encryptioninfo|encryptedpackage)(?:[/.]|$)|\.bin$/i;
-const ACTIVE_TYPE = /(?:macroenabled|macrosheet|activex|vbaproject|oleobject|encrypt)/i;
+export const ACTIVE_TYPE = /(?:macroenabled|macrosheet|activex|vbaproject|oleobject|encrypt)/i;
 
 const workbookRestrictions = new WeakMap<Workbook, string | null>();
 
 function invalid(message: string): never {
 	throw new KernelError("VALIDATION", message);
+}
+
+// Only bounded-reader capacity failures may be retried by the local streaming reader.
+export class WorkbookCapacityError extends KernelError {
+	static override [Symbol.hasInstance](value: unknown): boolean {
+		return Function.prototype[Symbol.hasInstance].call(this, value);
+	}
+
+	constructor(message: string) {
+		super("VALIDATION", message);
+	}
 }
 
 function requireEditable(book: Workbook): void {
@@ -112,7 +123,7 @@ function columnNumber(column: string): number {
 	return number;
 }
 
-function columnLetters(column: number): string {
+export function columnLetters(column: number): string {
 	let result = "";
 	for (let n = column; n > 0; n = Math.floor((n - 1) / 26)) {
 		result = String.fromCharCode(65 + ((n - 1) % 26)) + result;
@@ -120,14 +131,14 @@ function columnLetters(column: number): string {
 	return result;
 }
 
-function position(address: string): Position {
+export function position(address: string): Position {
 	const match = /^([A-Za-z]{1,3})([1-9]\d{0,6})$/.exec(address);
 	if (!match || Number(match[2]) > MAX_ROWS)
 		invalid("Enter a valid Excel cell address (A1–XFD1048576).");
 	return { row: Number(match[2]), column: columnNumber(match[1]!) };
 }
 
-function rectangle(range: string, limit: number) {
+export function rectangle(range: string, limit: number) {
 	const [first, last, ...extra] = range.split(":");
 	const from = position(first ?? "");
 	const to = position(last ?? first ?? "");
@@ -145,7 +156,7 @@ function worksheet(book: Workbook, sheet: string): Worksheet {
 	return result;
 }
 
-function validateSheetName(sheet: string): void {
+export function validateSheetName(sheet: string): void {
 	if (
 		!sheet.trim() ||
 		sheet.length > 31 ||
@@ -216,7 +227,7 @@ function tokenizeFormula(formula: string): FormulaToken[] {
 
 const FUTURE_FUNCTION = /^(?:CONCAT|IFS|SWITCH)$/i;
 
-function parseFormula(
+export function parseFormula(
 	input: string,
 	sheetExists?: (sheet: string) => boolean,
 	fromPackage = false,
@@ -348,7 +359,9 @@ function openZip(bytes: Buffer): Promise<ZipFile> {
 
 async function readPart(zip: ZipFile, entry: Entry, remaining: number): Promise<Buffer> {
 	if (entry.uncompressedSize > MAX_PART_BYTES || entry.uncompressedSize > remaining) {
-		invalid("The workbook expands beyond the supported size limit.");
+		throw new WorkbookCapacityError(
+			"The workbook expands beyond the supported size limit. Please split the file.",
+		);
 	}
 	const stream = await new Promise<NodeJS.ReadableStream>((resolve, reject) => {
 		zip.openReadStream(entry, (error, result) => {
@@ -363,7 +376,9 @@ async function readPart(zip: ZipFile, entry: Entry, remaining: number): Promise<
 		const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
 		size += bytes.length;
 		if (size > entry.uncompressedSize || size > MAX_PART_BYTES || size > remaining) {
-			invalid("The workbook expands beyond the supported size limit.");
+			throw new WorkbookCapacityError(
+				"The workbook expands beyond the supported size limit. Please split the file.",
+			);
 		}
 		crc = crc32(bytes, crc);
 		chunks.push(bytes);
@@ -430,7 +445,9 @@ function inspectXml(path: string, bytes: Buffer, inspection: Inspection): void {
 			depth > 64 ||
 			Object.keys(tag.attributes).length > 128
 		) {
-			invalid("The workbook structure is too complex to open safely. Try splitting it in Excel.");
+			throw new WorkbookCapacityError(
+				"The workbook structure is too complex to open safely. Try splitting it in Excel.",
+			);
 		}
 		const attr = (name: string) => tag.attributes[name]?.value;
 		if (root && depth === 1 && (tag.uri !== MAIN_NS || tag.local !== root)) {
@@ -524,7 +541,10 @@ function inspectXml(path: string, bytes: Buffer, inspection: Inspection): void {
 			}
 			currentRow = Number(row);
 			maxColumn = 0;
-			if (++inspection.rows > MAX_WORKBOOK_ROWS) invalid("The workbook contains too many rows.");
+			if (++inspection.rows > MAX_WORKBOOK_ROWS)
+				throw new WorkbookCapacityError(
+					"The workbook contains too many rows. Please split the file.",
+				);
 			seenRows.add(currentRow);
 		} else if (tag.local === "c") {
 			const address = attr("r") ?? "";
@@ -536,7 +556,7 @@ function inspectXml(path: string, bytes: Buffer, inspection: Inspection): void {
 				);
 			}
 			if (++inspection.cells > MAX_WORKBOOK_CELLS) {
-				invalid(
+				throw new WorkbookCapacityError(
 					"This workbook exceeds the 250,000 cell record limit, including formatted blank cells. Clear unused formatting or split the workbook in Excel, then attach it again.",
 				);
 			}
@@ -596,7 +616,9 @@ function inspectXml(path: string, bytes: Buffer, inspection: Inspection): void {
 			currentRow = 0;
 			inspection.cellSlots += maxColumn;
 			if (inspection.cellSlots > MAX_CELL_SLOTS)
-				invalid("The workbook has too many widely spaced cells.");
+				throw new WorkbookCapacityError(
+					"The workbook has too many widely spaced cells. Please split the file.",
+				);
 		}
 		depth--;
 	});
@@ -722,7 +744,7 @@ export function sheetsOf(workbook: Workbook): string[] {
 	return workbook.worksheets.map((sheet) => sheet.name);
 }
 
-function boundedText(value: string, limit: number): string {
+export function boundedText(value: string, limit: number): string {
 	const result = value.slice(0, limit);
 	return /[\uD800-\uDBFF]$/.test(result) ? result.slice(0, -1) : result;
 }
@@ -781,11 +803,12 @@ export function readRange(workbook: Workbook, sheet: string, range: string): Cel
 type Write = (book: Workbook) => void;
 
 function planChanges(
-	workbook: Workbook,
+	workbook: Workbook | undefined,
 	changes: readonly ExcelChange[],
 	select?: (sheet: string) => SheetPatch,
+	names = workbook ? sheetsOf(workbook) : [],
 ): Write[] {
-	const sheetNames = new Map(sheetsOf(workbook).map((sheet) => [sheet.toLowerCase(), sheet]));
+	const sheetNames = new Map(names.map((sheet) => [sheet.toLowerCase(), sheet]));
 	const writes: Write[] = [];
 	let cellEdits = 0;
 	let textLength = 0;
@@ -839,19 +862,19 @@ function planChanges(
 			validateText(change.format, 128, "The cell format");
 		}
 		const target =
-			change.kind === "fillFormula"
+			change.kind === "fillFormula" || change.kind === "fillValue"
 				? rectangle(change.range, MAX_RANGE_CELLS)
 				: rectangle(change.address, 1);
 		const tokens =
-			change.kind === "cell"
+			"value" in change
 				? undefined
 				: parseFormula(change.formula, (name) => sheetNames.has(name.toLowerCase()));
-		if (change.kind === "cell") {
+		if ("value" in change) {
 			if (typeof change.value === "string") validateText(change.value, 4000, "The cell value");
 			if (typeof change.value === "number" && !Number.isFinite(change.value))
 				invalid("The cell value must be a finite number.");
 		}
-		const existing = workbook.getWorksheet(sheet);
+		const existing = workbook?.getWorksheet(sheet);
 		for (let row = target.from.row; row <= target.to.row; row++) {
 			const rowKey = `${sheet}\u0000${row}`;
 			const previous = targetRows.get(rowKey) ?? 0;
@@ -877,7 +900,7 @@ function planChanges(
 								!!select,
 							),
 						}
-					: change.kind === "cell"
+					: "value" in change
 						? change.value
 						: null;
 				cellEdits++;
@@ -911,6 +934,28 @@ function planChanges(
 	return writes;
 }
 
+export function attachmentPatches(
+	names: string[],
+	changes: readonly ExcelChange[],
+	workbook?: Workbook,
+) {
+	const patches = new Map<string, SheetPatch>();
+	planChanges(
+		workbook,
+		changes,
+		(sheet) => {
+			let patch = patches.get(sheet);
+			if (!patch) {
+				patch = { cells: new Map(), widths: new Map() };
+				patches.set(sheet, patch);
+			}
+			return patch;
+		},
+		names,
+	);
+	return patches;
+}
+
 export function applyChanges(workbook: Workbook, changes: readonly ExcelChange[]): void {
 	requireEditable(workbook);
 	for (const write of planChanges(workbook, changes)) write(workbook);
@@ -921,15 +966,7 @@ export async function editWorkbook(source: Buffer, changes: readonly ExcelChange
 		const parts = new Map<string, Buffer>();
 		const checked = await preflight(source, parts);
 		const original = await readChecked(checked);
-		const patches = new Map<string, SheetPatch>();
-		planChanges(original, changes, (sheet) => {
-			let patch = patches.get(sheet);
-			if (!patch) {
-				patch = { cells: new Map(), widths: new Map() };
-				patches.set(sheet, patch);
-			}
-			return patch;
-		});
+		const patches = attachmentPatches(sheetsOf(original), changes, original);
 		patchPackage(
 			parts,
 			patches,

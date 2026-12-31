@@ -135,6 +135,7 @@ export function useChatRuntime(options: ChatRuntimeOptions): AssistantRuntime {
 					implementation ? [{ ...metadata, attach: implementation.attach }] : [],
 				),
 			(file) => kernel.fileSourceToken(file),
+			(message) => toast.error(message),
 		),
 	}));
 	const [handover] = useState(() =>

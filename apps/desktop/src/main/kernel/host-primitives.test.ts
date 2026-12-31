@@ -225,6 +225,7 @@ describe("host primitives", () => {
 			const { dev, ino } = await lstat(selected, { bigint: true });
 			await expect(picker.methods.resolveSource({ token: token! })).resolves.toEqual({
 				path: selected,
+				version: expect.any(String),
 				identity: { deviceId: dev.toString(), inode: ino.toString() },
 			});
 			await expect(picker.methods.resolveSource({ token: selected })).resolves.toEqual({
@@ -255,6 +256,28 @@ describe("host primitives", () => {
 				kernel.sdkFor("acme.plain").domainObjects.get(KernelFilePicker)!.methods.pick({}),
 			).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
 			expect(hostDeps.dialog.showOpenDialog).toHaveBeenCalledTimes(2);
+		} finally {
+			await kernel.stop();
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("returns only a local grant and size for a selected large workbook", async () => {
+		const root = await mkdtemp(path.join(tmpdir(), "kilo-picker-"));
+		const selected = path.join(root, "report.xlsx");
+		const host = deps();
+		vi.mocked(host.dialog.showOpenDialog).mockResolvedValueOnce({
+			canceled: false,
+			filePaths: [selected],
+		});
+		const kernel = await boot(host);
+		try {
+			await writeFile(selected, "test");
+			const picker = kernel.sdkFor("acme.trusted").domainObjects.get(KernelFilePicker)!;
+			const result = await picker.methods.pick({ referenceExtensions: ["xlsx"] });
+			expect(result.files).toEqual([
+				{ name: "report.xlsx", size: 4, sourceToken: expect.any(String) },
+			]);
 		} finally {
 			await kernel.stop();
 			await rm(root, { recursive: true, force: true });

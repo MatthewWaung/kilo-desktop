@@ -359,7 +359,12 @@ it("reports the committed original update if canceled after replacement", async 
 	const result = await publishWorkbookChanges({ ...options, signal: controller.signal });
 	const { dev, ino } = await stat(path, { bigint: true });
 	expect(result).toEqual({
-		receipt: { kind: "original", path, identity: { deviceId: String(dev), inode: String(ino) } },
+		receipt: {
+			kind: "original",
+			path,
+			identity: { deviceId: String(dev), inode: String(ino) },
+			hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+		},
 		prepared: { bytes: editedBytes },
 	});
 	expect(await readFile(path)).toEqual(editedBytes);

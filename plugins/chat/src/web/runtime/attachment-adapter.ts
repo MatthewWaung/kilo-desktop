@@ -10,11 +10,13 @@ import { pickedAttachmentSources } from "./attachment-source";
 import type { PromptPart } from "./prompt-options";
 import { bytesToBase64 } from "@assistant-ui/core/internal";
 import { OpenCodeAttachmentAdapter } from "@assistant-ui/react-opencode";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 
 type LocalHandler = AttachmentHandlerImplementation & {
 	readonly extensions: readonly string[];
 	readonly mediaType: string;
 	readonly maxBytes: number;
+	readonly maxBytesWithoutSource?: number | undefined;
 };
 
 const localPrefix = "kilo-attachment:";
@@ -37,6 +39,7 @@ export class KiloAttachmentAdapter extends OpenCodeAttachmentAdapter {
 	constructor(
 		private readonly handlers: () => readonly LocalHandler[] = () => [],
 		private readonly sourceTokenForFile: (file: File) => Promise<string | null> = async () => null,
+		private readonly reportError: (message: string) => void = () => {},
 	) {
 		super();
 		const standard = this.accept;
@@ -57,13 +60,29 @@ export class KiloAttachmentAdapter extends OpenCodeAttachmentAdapter {
 	}
 
 	private async addLocal(file: File, handler: LocalHandler): Promise<CompleteAttachment> {
-		if (file.size === 0 || file.size > handler.maxBytes) {
-			throw new Error(
-				`${file.name} must have content and be at most ${handler.maxBytes / 1024 / 1024} MiB.`,
-			);
-		}
+		const picked = pickedAttachmentSources.get(file);
+		const size = picked?.size ?? file.size;
 		const sourceToken =
-			pickedAttachmentSources.get(file) ?? (await this.sourceTokenForFile(file).catch(() => null));
+			picked?.token ??
+			(size > 0 && size <= handler.maxBytes
+				? await this.sourceTokenForFile(file).catch(() => null)
+				: null);
+		const maxBytes =
+			sourceToken || size > handler.maxBytes
+				? handler.maxBytes
+				: (handler.maxBytesWithoutSource ?? handler.maxBytes);
+		if (size === 0 || size > maxBytes) {
+			const limit = maxBytes === 1024 ** 3 ? "1 GiB" : `${maxBytes / 1024 ** 2} MiB`;
+			const message =
+				size === 0
+					? uiText(`${file.name} is empty.`, `「${file.name}」是空文件。`)
+					: uiText(
+							`${file.name} is too large (${(size / 1024 ** 2).toFixed(2)} MiB). The limit is ${limit}. Split the file and attach the smaller files.`,
+							`「${file.name}」过大（${(size / 1024 ** 2).toFixed(2)} MiB），单文件上限为 ${limit}。请拆分文件后重新添加。`,
+						);
+			this.reportError(message);
+			throw new Error(message);
+		}
 		for (const [id, entry] of this.files) if (!entry.file.deref()) this.files.delete(id);
 		const id = generateId();
 		this.files.set(id, { file: new WeakRef(file), sourceToken });

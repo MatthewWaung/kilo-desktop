@@ -20,6 +20,9 @@ export const AttachmentHandler = defineExtensionPoint({
 		extensions: z.array(z.string().regex(/^[a-z0-9]+$/)).min(1),
 		mediaType: z.string().min(1),
 		maxBytes: z.number().int().positive(),
+		maxBytesWithoutSource: z.number().int().positive().optional(),
+		/** Request an OS grant instead of copying file contents through the picker. */
+		localReference: z.boolean().optional(),
 	}),
 	implementation: implementation<AttachmentHandlerImplementation>("renderer"),
 });

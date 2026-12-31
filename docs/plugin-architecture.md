@@ -593,7 +593,7 @@ for chat history or a workspace.
 
 [Office workbooks](./plugins/office.md) are owned by the removable `kilo.office`
 feature plugin. Excel uses the normal chat attachments. The handler keeps a
-snapshot and temporary drafts in main. Verified OS selections can authorize
+small snapshot or a version-pinned local file reference in main. Verified OS selections can authorize
 edits to the matching `.xlsx`; no raw path from the composer can do so. Edits
 check for locks before preparation and again before replacement, with a single
 wait deadline. Lock warnings, cancellation, copy fallback and Save As live in
@@ -792,6 +792,7 @@ ones, are gone. Names are today's.
 | 103 | Opening a saved document with its OS association is a permissioned main-process host service, not a path-taking window primitive or agent tool. The calling plugin must verify its scoped receipt and the saved file before invoking it. |
 | 104 | To restore an Office saved-file action after restart, Office persists the receipt in its own main-process storage, not the chat transcript. It binds the originating tool card and chat/work-session scope to the committed output. A missing receipt does not authorize reconstructing a path from chat history. |
 | 105 | A committed attachment edit may open its verified output once, after publishing the save result. It uses the same scoped receipt as the explicit card action, even for a lock-fallback copy. Viewing or restoring the result never launches a file; launch failure is not a write failure. |
+| 106 | Attachment handlers may request reference-only native picks. The host supplies a grant and size for the explicit selection, and rechecks its version at resolution. Office uses that grant for local XLSX files up to 1 GiB. Large workbooks use bounded range reads and streamed edits in main. Byte-only attachments retain their separate limit. |
 
 ---
 

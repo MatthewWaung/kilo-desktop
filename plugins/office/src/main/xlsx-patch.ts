@@ -562,13 +562,7 @@ function tableRangesForSheet(parts: ReadonlyMap<string, Buffer>, path: string) {
 	return ranges;
 }
 
-export function patchPackage(
-	parts: Map<string, Buffer>,
-	selected: ReadonlyMap<string, SheetPatch>,
-	decodeRange: DecodeRange,
-	address: (row: number, column: number) => string,
-	hasFormula: boolean,
-) {
+export function workbookLayout(parts: ReadonlyMap<string, Buffer>) {
 	if ([...parts.keys()].some((name) => /(?:^|\/)_xmlsignatures\//i.test(name)))
 		invalid("the workbook is digitally signed.");
 	const workbook = decode(workbookPath(parts, "xl/workbook.xml"));
@@ -593,6 +587,7 @@ export function patchPackage(
 		relationships.set(id, target.startsWith("/") ? target.slice(1) : `xl/${target}`);
 	});
 	const sheets = new Map<string, string>();
+	const names: string[] = [];
 	let calcPr: Element | undefined;
 	let appendBefore: Element | undefined;
 	let root: Element | undefined;
@@ -620,7 +615,20 @@ export function patchPackage(
 		if (!name || !path || sheets.has(name) || [...sheets.values()].includes(path))
 			invalid("worksheet package relationships are ambiguous.");
 		sheets.set(name, path);
+		names.push(attr(node, "name")!);
 	});
+	return { sheets, names, workbook, relationsPath, relations, chains, calcPr, appendBefore, root };
+}
+
+export function patchPackage(
+	parts: Map<string, Buffer>,
+	selected: ReadonlyMap<string, SheetPatch>,
+	decodeRange: DecodeRange,
+	address: (row: number, column: number) => string,
+	hasFormula: boolean,
+) {
+	const { sheets, workbook, relationsPath, relations, chains, calcPr, appendBefore, root } =
+		workbookLayout(parts);
 	let formulaChanged = false;
 	let sharedStringsRemoved = 0;
 	for (const [sheet, patches] of selected) {

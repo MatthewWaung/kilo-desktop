@@ -405,14 +405,31 @@ it("keeps byte attachments in memory and restores the originating Save As card",
 		const file = await stat(source, { bigint: true });
 		const pickedPath = await realpath(source);
 		const identity = { deviceId: String(file.dev), inode: String(file.ino) };
+		const legacy = join(root, "selected.xls");
+		await writeFile(legacy, bytes);
+		const legacyStats = await stat(legacy, { bigint: true });
 		main.kernelSdk.domainObjects.provide(KernelFilePicker, () => ({
 			initialState: {},
 			methods: {
 				pick: unexpected,
-				resolveSource: ({ token }) =>
-					token === "picked-source" ? { path: pickedPath, identity } : { path: null },
+				resolveSource: ({ token }) => {
+					if (token === "legacy")
+						return {
+							path: legacy,
+							identity: { deviceId: String(legacyStats.dev), inode: String(legacyStats.ino) },
+						};
+					return token === "picked-source" ? { path: pickedPath, identity } : { path: null };
+				},
 			},
 		}));
+		const selectedLegacy = await workbooks.methods.attach({
+			chatId: scope.chatId,
+			name: "selected.xls",
+			sourceToken: "legacy",
+		});
+		expect(
+			run("read_range", { id: selectedLegacy.workbook.id, sheet: "Detail", range: "B1" }),
+		).toMatchObject({ rows: [[{ value: 42 }]] });
 		await expect(
 			workbooks.methods.attach({ ...attachment, name: "input.xlsx", sourceToken: "unknown" }),
 		).rejects.toThrow(/attach it again/i);
@@ -556,7 +573,6 @@ it.each([
 					const { workbook } = await workbooks.attach({
 						chatId: scope.chatId,
 						name: "Budget.xlsx",
-						bytes,
 						sourceToken: "budget-selection",
 					});
 					const stage = first.main.kernelSdk.extensions

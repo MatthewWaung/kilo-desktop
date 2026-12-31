@@ -18,7 +18,6 @@ import {
 import { z } from "zod";
 import {
 	Workbooks,
-	isLegacyWorkbookName,
 	workbookCreateSchema,
 	workbookOperationKey,
 	workbookReadSchema,
@@ -169,14 +168,13 @@ export const officeMainEntry = definePlugin({
 								"This chat is no longer available in this work session.",
 							);
 						prune();
-						const data = Buffer.from(bytes);
+						const data = bytes && Buffer.from(bytes);
 						const checkScope = () => requireChat(sdk, scope);
 						const picker = sdk.domainObjects.get(KernelFilePicker);
-						const grant =
-							sourceToken && !isLegacyWorkbookName(name)
-								? await picker?.methods.resolveSource({ token: sourceToken })
-								: null;
-						if (sourceToken && !isLegacyWorkbookName(name) && !grant?.path)
+						const grant = sourceToken
+							? await picker?.methods.resolveSource({ token: sourceToken })
+							: null;
+						if (sourceToken && !grant?.path)
 							throw new KernelError(
 								"CONFLICT",
 								"The selected workbook is no longer available. Attach it again.",
@@ -185,9 +183,10 @@ export const officeMainEntry = definePlugin({
 							? await drafts.importPath(scope, grant.path, checkScope, {
 									name,
 									bytes: data,
+									version: grant.version,
 									identity: grant.identity,
 								})
-							: await drafts.importBytes(scope, name, data, checkScope);
+							: await drafts.importBytes(scope, name, data!, checkScope);
 						return { workbook };
 					},
 					operation({ chatId, callId }) {
@@ -328,19 +327,22 @@ export const officeMainEntry = definePlugin({
 				input: workbookReadSchema,
 				run(input, context) {
 					const scope = currentScope(sdk, context);
-					const rows = drafts.read(scope, input);
-					if (Buffer.byteLength(JSON.stringify(rows)) > 64 * 1024) {
-						throw new KernelError(
-							"VALIDATION",
-							"This range has too much text. Request a smaller range.",
-						);
-					}
-					return {
-						name: drafts.list(scope).find(({ id }) => id === input.id)?.name,
-						sheet: input.sheet,
-						range: input.range,
-						rows,
+					const result = drafts.read(scope, input, context.signal);
+					const finish = (rows: Awaited<typeof result>) => {
+						if (Buffer.byteLength(JSON.stringify(rows)) > 64 * 1024) {
+							throw new KernelError(
+								"VALIDATION",
+								"This range has too much text. Request a smaller range.",
+							);
+						}
+						return {
+							name: drafts.list(scope).find(({ id }) => id === input.id)?.name,
+							sheet: input.sheet,
+							range: input.range,
+							rows,
+						};
 					};
+					return result instanceof Promise ? result.then(finish) : finish(result);
 				},
 			}),
 		);
@@ -349,7 +351,7 @@ export const officeMainEntry = definePlugin({
 			"stage_changes",
 			defineTool({
 				description:
-					"Edit the attached Excel workbook by ID and current revision. To append a column without shifting cells, set its header and data in unused addresses. In an existing .xlsx, use styleFromColumn on each cell, formula or fillFormula change to copy the base cell style from the same row in another column (e.g. U for V1 and V2), and add {kind: 'copyColumnWidth', sheet, column: 'V', sourceColumn: 'U'} in the same batch. This does not copy values or conditional formatting. Explicit column widths, number formats and new sheets are only supported in new drafts. A verified .xlsx updates the selected file or saves a copy if it remains locked. Byte-only attachments and new drafts need Save As. If a change is unsupported, stop and explain; do not use other tools to look up or edit a same-name file. Report only the confirmed save, draft or cancellation.",
+					"Edit the attached Excel workbook by ID and current revision. Use cell for one address or fillValue for a constant over a range of up to 1,000 cells. To append a column without shifting cells, set its header and data in unused addresses. In an existing .xlsx, use styleFromColumn on each cell, fillValue, formula or fillFormula change to copy the base cell style from the same row in another column (e.g. U for V1 and V2), and add {kind: 'copyColumnWidth', sheet, column: 'V', sourceColumn: 'U'} in the same batch. This does not copy values or conditional formatting. Explicit column widths, number formats and new sheets are only supported in new drafts. A verified .xlsx updates the selected file or saves a copy if it remains locked. Byte-only attachments and new drafts need Save As. If a change is unsupported, stop and explain; do not use other tools to look up or edit a same-name file. Report only the confirmed save, draft or cancellation.",
 				input: workbookStageSchema,
 				async run(input, context) {
 					const scope = currentScope(sdk, context);

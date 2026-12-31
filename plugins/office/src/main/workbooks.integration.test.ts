@@ -160,6 +160,101 @@ const applyOptions = {
 	},
 };
 
+it("reads and edits a local workbook above the byte attachment limit without expanding unrelated sheets", async () => {
+	const { source, original } = await inputs();
+	const zip = await JSZip.loadAsync(original);
+	const other = "xl/worksheets/sheet2.xml";
+	const xml = await zip.file(other)!.async("string");
+	zip.file(other, xml.replace("</worksheet>", " ".repeat(9 * 1024 * 1024) + "</worksheet>"));
+	await writeFile(source, await zip.generateAsync({ type: "nodebuffer", compression: "STORE" }));
+	const drafts = new WorkbookDrafts();
+	const { id, sheets } = await drafts.importPath(scope, source);
+	expect(sheets).toEqual(["Detail", "Rates"]);
+	expect(await drafts.read(scope, { id, sheet: "Rates", range: "B1" })).toEqual([
+		[{ address: "B1", value: 0.2 }],
+	]);
+	const saved = await drafts.apply(
+		scope,
+		{
+			id,
+			revision: 0,
+			changes: [{ kind: "fillValue", sheet: "Detail", range: "B1:B3", value: "备注" }],
+		},
+		applyOptions,
+	);
+	expect(saved.saved?.kind).toBe("original");
+	const after = await JSZip.loadAsync(await readFile(source));
+	expect(await after.file(other)!.async("string")).toBe(await zip.file(other)!.async("string"));
+	expect(await drafts.read(scope, { id, sheet: "Detail", range: "A1:B1" })).toEqual([
+		[
+			{ address: "A1", value: 25 },
+			{ address: "B1", value: "备注" },
+		],
+	]);
+	expect(await drafts.read(scope, { id, sheet: "Detail", range: "B3" })).toEqual([
+		[{ address: "B3", value: "备注" }],
+	]);
+	await writeFile(source, original);
+	await expect(drafts.read(scope, { id, sheet: "Detail", range: "B3" })).rejects.toThrow(
+		/changed/i,
+	);
+});
+
+it("reads and edits a byte-only workbook above the small reader limit and saves only to a chosen copy", async () => {
+	const { original, source, output } = await inputs();
+	const zip = await JSZip.loadAsync(original);
+	const other = "xl/worksheets/sheet2.xml";
+	const xml = await zip.file(other)!.async("string");
+	zip.file(other, xml.replace("</worksheet>", " ".repeat(17 * 1024 * 1024) + "</worksheet>"));
+	const bytes = await zip.generateAsync({ type: "nodebuffer", compression: "STORE" });
+	const drafts = new WorkbookDrafts();
+	const { id } = await drafts.importBytes(scope, "report.xlsx", bytes, () => {});
+	const edit = await drafts.apply(
+		scope,
+		{
+			id,
+			revision: 0,
+			changes: [{ kind: "cell", sheet: "Detail", address: "B1", value: "备注" }],
+		},
+		applyOptions,
+	);
+	expect(edit.saved).toBeNull();
+	expect(await drafts.read(scope, { id, sheet: "Detail", range: "B1" })).toEqual([
+		[{ address: "B1", value: "备注" }],
+	]);
+	await drafts.save(scope, id, 1, "copy", output);
+	expect(await readFile(source)).toEqual(original);
+	const reopened = await drafts.importPath(otherChat, output);
+	expect(await drafts.read(otherChat, { id: reopened.id, sheet: "Detail", range: "B1" })).toEqual([
+		[{ address: "B1", value: "备注" }],
+	]);
+});
+
+it("streams a highly compressed worksheet and explains an oversized edit without modifying it", async () => {
+	const { source, original } = await inputs();
+	const zip = await JSZip.loadAsync(original);
+	const path = "xl/worksheets/sheet1.xml";
+	const xml = await zip.file(path)!.async("string");
+	zip.file(path, xml.replace("</row>", " ".repeat(9 * 1024 * 1024) + "</row>"));
+	const bytes = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+	await writeFile(source, bytes);
+	const drafts = new WorkbookDrafts();
+	const { id } = await drafts.importPath(scope, source);
+	await expect(
+		drafts.apply(
+			scope,
+			{
+				id,
+				revision: 0,
+				changes: [{ kind: "cell", sheet: "Detail", address: "A1", value: 10 }],
+			},
+			applyOptions,
+		),
+	).rejects.toThrow(/拆分文件/);
+	expect(await readFile(source)).toEqual(bytes);
+	expect(await readdir(dirname(source))).toEqual(["source.xlsx"]);
+});
+
 it("edits sparse rows and sheets without disturbing style or shared string entries", async () => {
 	const { source } = await inputs();
 	const template = new ExcelJS.Workbook();

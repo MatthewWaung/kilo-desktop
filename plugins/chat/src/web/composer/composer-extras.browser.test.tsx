@@ -112,7 +112,7 @@ describe("attachments", () => {
 		const attach = vi.fn(async () => "Excel workbook reference");
 		const body = "PK\u0003\u0004\u0000";
 		const pickFiles = vi.fn(() => ({
-			files: [{ name: "picked.xlsx", base64: btoa(body), sourceToken: "native-source-token" }],
+			files: [{ name: "picked.xlsx", size: 1024 ** 3, sourceToken: "native-source-token" }],
 			skipped: 0,
 		}));
 		const { server } = await renderChat({
@@ -131,7 +131,8 @@ describe("attachments", () => {
 										id: "xlsx",
 										extensions: ["xlsx"],
 										mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-										maxBytes: 1024,
+										maxBytes: 1024 ** 3,
+										localReference: true,
 									},
 									{
 										id: "xls",
@@ -162,7 +163,7 @@ describe("attachments", () => {
 			)
 			.toBeVisible();
 		expect(pickFiles).toHaveBeenCalledWith(
-			{ extensions: expect.arrayContaining(["xlsx", "xls", "pdf"]) },
+			{ extensions: expect.arrayContaining(["xlsx", "xls", "pdf"]), referenceExtensions: ["xlsx"] },
 			expect.anything(),
 		);
 
@@ -184,7 +185,7 @@ describe("attachments", () => {
 		expect(attach).toHaveBeenCalledTimes(2);
 		expect(attach).toHaveBeenCalledWith({
 			chatId: "ses_new_1",
-			file: expect.objectContaining({ name: "picked.xlsx" }),
+			file: expect.objectContaining({ name: "picked.xlsx", size: 0 }),
 			sourceToken: "native-source-token",
 		});
 		expect(JSON.stringify(request?.body)).not.toContain("native-source-token");

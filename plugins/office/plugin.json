@@ -33,13 +33,16 @@
 					"id": "xlsx",
 					"extensions": ["xlsx"],
 					"mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-					"maxBytes": 8388608
+					"maxBytes": 1073741824,
+					"maxBytesWithoutSource": 134217728,
+					"localReference": true
 				},
 				{
 					"id": "xls",
 					"extensions": ["xls"],
 					"mediaType": "application/vnd.ms-excel",
-					"maxBytes": 8388608
+					"maxBytes": 134217728,
+					"localReference": true
 				}
 			],
 			"kilo.chat/tool-renderer": [

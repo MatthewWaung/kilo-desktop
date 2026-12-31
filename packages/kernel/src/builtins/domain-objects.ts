@@ -444,6 +444,10 @@ export const KernelFilePicker = defineDomainObject({
 	methods: {
 		pick: method(
 			z.object({
+				referenceExtensions: z
+					.array(z.string().regex(/^[a-z0-9]+$/i))
+					.max(128)
+					.optional(),
 				extensions: z
 					.array(z.string().regex(/^[a-z0-9]+$/i))
 					.max(128)
@@ -451,7 +455,14 @@ export const KernelFilePicker = defineDomainObject({
 			}),
 			z.object({
 				files: z.array(
-					z.object({ name: z.string(), base64: z.string(), sourceToken: z.string().optional() }),
+					z.union([
+						z.object({ name: z.string(), base64: z.string(), sourceToken: z.string().optional() }),
+						z.object({
+							name: z.string(),
+							size: z.number().int().nonnegative(),
+							sourceToken: z.string(),
+						}),
+					]),
 				),
 				skipped: z.number().int().nonnegative(),
 			}),
@@ -463,6 +474,7 @@ export const KernelFilePicker = defineDomainObject({
 				z.object({ path: z.null() }),
 				z.object({
 					path: z.string(),
+					version: z.string().optional(),
 					identity: z.object({ deviceId: z.string(), inode: z.string() }),
 				}),
 			]),

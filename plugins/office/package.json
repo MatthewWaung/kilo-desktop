@@ -23,6 +23,7 @@
 		"@kilo-desktop/plugin-core": "workspace:*",
 		"@kilo-desktop/plugin-work-sessions": "workspace:*",
 		"exceljs": "^4.4.0",
+		"fflate": "^0.8.4",
 		"jszip": "^3.10.1",
 		"lucide-react": "catalog:",
 		"saxes": "^6.0.0",

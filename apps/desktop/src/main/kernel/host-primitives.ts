@@ -146,7 +146,7 @@ export function provideHostPrimitives(kernelSdk: PluginSdk, deps: HostPrimitiveD
 	kernelSdk.domainObjects.provide(KernelFilePicker, () => ({
 		initialState: {},
 		methods: {
-			pick: async ({ extensions }) => {
+			pick: async ({ extensions, referenceExtensions }) => {
 				const window = deps.focusedWindow();
 				const defaultPath = await deps.filePickerStartDirectory?.();
 				const result = await deps.dialog.showOpenDialog(window, {
@@ -161,7 +161,11 @@ export function provideHostPrimitives(kernelSdk: PluginSdk, deps: HostPrimitiveD
 							}
 						: {}),
 				});
-				return readPickedFiles(result.canceled ? [] : result.filePaths, fileSources);
+				return readPickedFiles(
+					result.canceled ? [] : result.filePaths,
+					fileSources,
+					referenceExtensions,
+				);
 			},
 			resolveSource: ({ token }, caller) => {
 				if (caller.process !== "main") {

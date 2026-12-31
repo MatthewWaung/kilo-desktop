@@ -4,7 +4,8 @@ import { definePlugin } from "@kilo-desktop/kernel";
 import { AttachmentHandler, ToolRenderer } from "@kilo-desktop/plugin-chat/contracts";
 import { PaneKind } from "@kilo-desktop/plugin-work-sessions/contracts";
 
-import { Workbooks, isLegacyWorkbookName } from "../contracts/index.js";
+import { Workbooks, isLegacyWorkbookName, MAX_WORKBOOK_BYTES } from "../contracts/index.js";
+import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { WorkbookReadToolCall, WorkbookWriteToolCall } from "./WorkbookToolCall.js";
 import { WorkbookPane } from "./WorkbookPane.js";
 
@@ -15,10 +16,18 @@ export const officeWebEntry = definePlugin({
 				async attach({ chatId, file, sourceToken }) {
 					const workbooks = ctx.domainObjects.get(Workbooks);
 					if (!workbooks) throw new Error("Excel attachments require the Desktop app.");
+					const local = !!sourceToken;
+					if (!local && file.size > MAX_WORKBOOK_BYTES)
+						throw new Error(
+							uiText(
+								"Attachment exceeds 128 MiB. Split it into smaller files and attach them again.",
+								"附件超过 128 MiB，请拆分文件后重新添加。",
+							),
+						);
 					const { workbook } = await workbooks.methods.attach({
 						chatId,
 						name: file.name,
-						bytes: new Uint8Array(await file.arrayBuffer()),
+						...(local ? {} : { bytes: new Uint8Array(await file.arrayBuffer()) }),
 						...(sourceToken ? { sourceToken } : {}),
 					});
 					const usage = isLegacyWorkbookName(workbook.name)

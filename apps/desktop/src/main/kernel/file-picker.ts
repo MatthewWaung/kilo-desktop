@@ -13,7 +13,7 @@ interface SourceIdentity {
 	readonly inode: string;
 }
 
-type ResolvedSource = { path: string; identity: SourceIdentity } | { path: null };
+type ResolvedSource = { path: string; identity: SourceIdentity; version?: string } | { path: null };
 
 /**
  * Main owns these short-lived bearer grants. Only the OS picker and isolated
@@ -24,7 +24,7 @@ type ResolvedSource = { path: string; identity: SourceIdentity } | { path: null 
 export class FileSourceGrants {
 	readonly #byToken = new Map<
 		string,
-		{ path: string; identity: SourceIdentity; expiresAt: number }
+		{ path: string; identity: SourceIdentity; version: string; expiresAt: number }
 	>();
 
 	issue(selected: string, stats: BigIntStats): string | undefined {
@@ -37,6 +37,7 @@ export class FileSourceGrants {
 		this.#byToken.set(token, {
 			path: selected,
 			identity: identityOf(stats),
+			version: versionOf(stats),
 			expiresAt: Date.now() + SOURCE_GRANT_LIFETIME_MS,
 		});
 		return token;
@@ -64,10 +65,11 @@ export class FileSourceGrants {
 					stats.isFile() &&
 					deviceId === grant.identity.deviceId &&
 					inode === grant.identity.inode &&
+					versionOf(stats) === grant.version &&
 					grant.expiresAt > Date.now() &&
 					this.#byToken.has(token)
 				) {
-					return { path: grant.path, identity: grant.identity };
+					return { path: grant.path, identity: grant.identity, version: grant.version };
 				}
 			} catch {
 				// A deleted or inaccessible source is not writable through its grant.
@@ -76,6 +78,10 @@ export class FileSourceGrants {
 		this.#byToken.delete(token);
 		return { path: null };
 	}
+}
+
+function versionOf(stats: BigIntStats) {
+	return `${stats.dev}:${stats.ino}:${stats.size}:${stats.mtimeNs}:${stats.ctimeNs}`;
 }
 
 function identityOf(stats: BigIntStats): SourceIdentity {
@@ -96,12 +102,27 @@ export async function windowsImportDirectory(executable: string): Promise<string
 	return undefined;
 }
 
-export async function readPickedFiles(paths: readonly string[], sources: FileSourceGrants) {
+export async function readPickedFiles(
+	paths: readonly string[],
+	sources: FileSourceGrants,
+	references: readonly string[] = [],
+) {
+	const referenceExtensions = new Set(references);
 	let remaining = MAX_PICK_BYTES;
 	let skipped = paths.length - Math.min(paths.length, MAX_PICK_FILES);
-	const files: { name: string; base64: string; sourceToken?: string }[] = [];
+	const files: (
+		| { name: string; base64: string; sourceToken?: string }
+		| { name: string; size: number; sourceToken: string }
+	)[] = [];
 	for (const selected of paths.slice(0, MAX_PICK_FILES)) {
 		try {
+			if (referenceExtensions.has(path.extname(selected).slice(1).toLowerCase())) {
+				const stats = await lstat(selected, { bigint: true });
+				const sourceToken = sources.issue(selected, stats);
+				if (!sourceToken) throw new Error("No local file grant");
+				files.push({ name: path.basename(selected), size: Number(stats.size), sourceToken });
+				continue;
+			}
 			const { bytes, stats } = await readPickedFile(selected, remaining);
 			remaining -= bytes.length;
 			const sourceToken = sources.issue(selected, stats);

@@ -72,9 +72,10 @@ it("decodes text using the BIFF5 workbook's Windows code page", async () => {
 });
 
 it("rejects workbooks larger than the local attachment limit", async () => {
+	expect(MAX_WORKBOOK_BYTES).toBe(128 * 1024 ** 2);
 	const bytes = Buffer.alloc(MAX_WORKBOOK_BYTES + 512);
 	fixture("biff8").copy(bytes);
-	await expect(loadLegacyWorkbook(bytes)).rejects.toThrow(/\.xls workbook/);
+	await expect(loadLegacyWorkbook(bytes)).rejects.toThrow(/128 MiB.*拆分/);
 });
 
 it("rejects a workbook stream shorter than its directory entry claims", async () => {

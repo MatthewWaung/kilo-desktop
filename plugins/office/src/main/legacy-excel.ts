@@ -146,7 +146,11 @@ function checkRecords(data: Buffer) {
 		if (type === 0x0085 && ++sheets > MAX_SHEETS) invalid();
 		if (type === 0x00bd || type === 0x00be) cells += Math.ceil(length / (type === 0x00bd ? 6 : 2));
 		else if (CELL_RECORDS.has(type)) cells++;
-		if (cells > MAX_CELLS) invalid();
+		if (cells > MAX_CELLS)
+			throw new KernelError(
+				"VALIDATION",
+				"旧版 .xls 超过 10 万条单元格记录，请拆分文件后重新添加。",
+			);
 		offset = end;
 		if (type === 0 && length === 0) {
 			if (data.subarray(offset).some((byte) => byte !== 0)) invalid();
@@ -157,7 +161,8 @@ function checkRecords(data: Buffer) {
 }
 
 export async function loadLegacyWorkbook(bytes: Buffer): Promise<Workbook> {
-	if (bytes.length > MAX_WORKBOOK_BYTES) invalid();
+	if (bytes.length > MAX_WORKBOOK_BYTES)
+		throw new KernelError("VALIDATION", "旧版 .xls 超过 128 MiB，请拆分文件后重新添加。");
 	try {
 		const data = workbookStream(bytes);
 		checkRecords(data);

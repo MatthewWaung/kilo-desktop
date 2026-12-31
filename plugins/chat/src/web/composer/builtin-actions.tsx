@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { KernelFilePicker } from "@kilo-desktop/kernel";
-import { useDomainObject } from "@kilo-desktop/kernel/web";
+import { useDomainObject, useExtensions } from "@kilo-desktop/kernel/web";
+import { AttachmentHandler } from "../../contracts";
 import { toast } from "@kilo-desktop/ui/components/sonner";
 import { uiText } from "@kilo-desktop/ui/lib/locale";
 import { useAui, useAuiState } from "@assistant-ui/react";
@@ -54,14 +55,18 @@ function attachmentExtensions(accept: string): string[] {
 }
 
 function addPickedAttachments(
-	files: readonly { name: string; base64: string; sourceToken?: string | undefined }[],
+	files: readonly (
+		| { name: string; base64: string; sourceToken?: string | undefined }
+		| { name: string; size: number; sourceToken: string }
+	)[],
 	addAttachment: (file: File) => Promise<unknown>,
 ): Promise<boolean> {
 	// Decode and add each file in selection order without materializing every File at once.
 	return files.reduce(
-		(previous, { name, base64, sourceToken }) =>
+		(previous, picked) =>
 			previous.then((rejected) => {
-				const bytes = atob(base64);
+				const { name, sourceToken } = picked;
+				const bytes = "base64" in picked ? atob(picked.base64) : "";
 				const extension = name.split(".").pop()?.toLowerCase() ?? "";
 				const type = Object.hasOwn(BINARY_ATTACHMENT_TYPES, extension)
 					? (BINARY_ATTACHMENT_TYPES[extension] ?? "")
@@ -69,7 +74,11 @@ function addPickedAttachments(
 				const file = new File([Uint8Array.from(bytes, (byte) => byte.charCodeAt(0))], name, {
 					type,
 				});
-				if (sourceToken) pickedAttachmentSources.set(file, sourceToken);
+				if (sourceToken)
+					pickedAttachmentSources.set(file, {
+						token: sourceToken,
+						size: "size" in picked ? picked.size : file.size,
+					});
 				return addAttachment(file).then(
 					() => rejected,
 					() => true,
@@ -84,14 +93,19 @@ function AttachButton({ children }: ComposerActionStateProps<ComposerActionButto
 	const aui = useAui();
 	const editing = useAuiState((s) => s.composer.isEditing);
 	const picker = useDomainObject(KernelFilePicker);
+	const handlers = useExtensions(AttachmentHandler);
 	const [picking, setPicking] = useState(false);
 
 	async function pickNativeFiles() {
 		if (!picker || picking) return;
 		setPicking(true);
 		try {
+			const referenceExtensions = handlers.flatMap(({ metadata, implementation }) =>
+				implementation && metadata.localReference ? metadata.extensions : [],
+			);
 			const { files, skipped } = await picker.methods.pick({
 				extensions: attachmentExtensions(aui.composer.getState().attachmentAccept),
+				...(referenceExtensions.length ? { referenceExtensions } : {}),
 			});
 			if (skipped > 0) {
 				toast.error(uiText("Some selected files could not be read", "部分所选文件无法读取"), {
