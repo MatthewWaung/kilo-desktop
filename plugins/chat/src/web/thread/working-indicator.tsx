@@ -1,4 +1,5 @@
 import { useAuiState } from "@assistant-ui/react";
+import { LoaderCircleIcon } from "lucide-react";
 import { useEffect, useState, type FC } from "react";
 
 import { uiText } from "@kilo-desktop/ui/lib/locale";
@@ -140,14 +141,31 @@ const WorkingTimer: FC<{ startedAt: number }> = ({ startedAt }) => {
 	return <span className="tabular-nums">{formatTurnDuration(elapsed)}</span>;
 };
 
-/** "Working for 12s" above a running turn. */
-export const TurnWorkHeader: FC<{ startedAt: number }> = ({ startedAt }) => (
+/** The turn stays active across tool, reasoning and text transitions. */
+export const TurnWorkHeader: FC<{ startedAt: number; awaitingUser: boolean }> = ({
+	startedAt,
+	awaitingUser,
+}) => (
 	<div
-		className="text-muted-foreground border-border-subtle mb-2 flex w-full items-center border-b pt-2 pb-2 text-xs"
+		className="text-muted-foreground border-border-subtle mb-2 flex w-full items-center gap-2 border-b pt-2 pb-2 text-xs"
 		role="status"
 		data-qa-id="kilo-turn-working"
 	>
-		<span>
+		<span className="flex items-center gap-1.5 font-medium">
+			{awaitingUser ? (
+				uiText("Waiting for your input", "等待你的操作")
+			) : (
+				<>
+					<LoaderCircleIcon
+						aria-hidden="true"
+						className="size-3.5 animate-spin motion-reduce:animate-none"
+					/>
+					{uiText("Processing", "处理中")}
+				</>
+			)}
+		</span>
+		<span aria-hidden="true">·</span>
+		<span aria-hidden="true">
 			{uiText("Working for ", "已用时 ")}
 			<WorkingTimer startedAt={startedAt} />
 		</span>

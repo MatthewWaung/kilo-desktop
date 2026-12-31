@@ -2,11 +2,11 @@ import type { LucideIcon } from "lucide-react";
 import {
 	BookOpenIcon,
 	BotIcon,
-	BrainIcon,
 	CircleQuestionMarkIcon,
 	FilePenIcon,
 	FilePlusIcon,
 	GlobeIcon,
+	LightbulbIcon,
 	ListTodoIcon,
 	NotebookIcon,
 	SearchIcon,
@@ -347,7 +347,7 @@ type KindMeta = {
 
 const KIND_META: Record<Exclude<ActivityKind, McpActivityKind>, KindMeta> = {
 	thinking: {
-		icon: BrainIcon,
+		icon: LightbulbIcon,
 		label: "Thinking",
 		liveLabel: () => "Thinking...",
 		doneLabel: () => "Thought",

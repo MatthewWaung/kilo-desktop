@@ -633,7 +633,9 @@ const AssistantMessage: FC = () => {
 					data-slot="aui_assistant-message-content"
 					className="text-foreground px-2 leading-relaxed wrap-break-word"
 				>
-					{isRunning ? <TurnWorkHeader startedAt={turnStartedAt} /> : null}
+					{isRunning ? (
+						<TurnWorkHeader startedAt={turnStartedAt} awaitingUser={pendingUserInteractions > 0} />
+					) : null}
 					<MessagePrimitive.GroupedParts indicator="never" groupBy={groupActivityParts}>
 						{({ part, children }) => {
 							if (part.type.startsWith("group-activity-") && "indices" in part) {

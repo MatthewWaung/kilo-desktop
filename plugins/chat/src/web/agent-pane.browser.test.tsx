@@ -281,6 +281,63 @@ describe("an agent pane with a chat", () => {
 		await expect.element(page.getByText("Far away")).toBeVisible();
 	});
 
+	it("keeps the running status visible between a completed tool and the next model output", async () => {
+		const server = serverWithChat();
+		await renderChat({
+			server,
+			pane: agentPane({ object: chatPaneObject("ses_a") }),
+			chats: [chatSummary("ses_a")],
+		});
+		await expect.element(page.getByText("Hello")).toBeVisible();
+		await vi.waitFor(() => expect(server.openStreams).toBe(1));
+		server.emit("session.status", { sessionID: "ses_a", status: { type: "busy" } });
+		const reply = assistantMessage("ses_a", "msg_a1", "msg_u1", [
+			{
+				type: "tool",
+				tool: "read",
+				callID: "call_read",
+				state: {
+					status: "completed",
+					input: { filePath: "report.xlsx" },
+					output: "Read",
+					title: "Read report",
+					time: { start: 1, end: 2 },
+				},
+			},
+		]);
+		server.emit("message.updated", {
+			info: { ...reply.info, time: { created: Date.now() }, finish: undefined },
+		});
+		server.emit("message.part.updated", { part: reply.parts[0] });
+		const header = page.getByTestId("kilo-turn-working");
+		await expect.element(header.getByText("Processing", { exact: true })).toBeVisible();
+		server.askPermission("ses_a", {
+			id: "per_1",
+			permission: "bash",
+			patterns: ["npm test"],
+			always: [],
+			metadata: {},
+		});
+		await expect.element(header.getByText("Waiting for your input")).toBeVisible();
+		server.emit("permission.replied", { sessionID: "ses_a", requestID: "per_1", reply: "once" });
+		await expect.element(header.getByText("Processing", { exact: true })).toBeVisible();
+		server.emit("message.part.updated", {
+			part: {
+				id: "part_2",
+				sessionID: "ses_a",
+				messageID: "msg_a1",
+				type: "text",
+				text: "Checking totals",
+				time: { start: Date.now() },
+			},
+		});
+		await expect.element(page.getByText("Checking totals")).toBeVisible();
+		await expect.element(header.getByText("Processing", { exact: true })).toBeVisible();
+		server.emit("message.updated", { info: reply.info });
+		server.emit("session.idle", { sessionID: "ses_a" });
+		await expect.element(header).not.toBeInTheDocument();
+	});
+
 	it("streams the reply as it arrives", async () => {
 		const server = serverWithChat();
 		await renderChat({
@@ -387,11 +444,7 @@ describe("an agent pane with a chat", () => {
 			);
 		}
 		await expect.element(page.getByRole("button", { name: "Remove file" })).toBeInTheDocument();
-		await vi.waitFor(() =>
-			expect(
-				document.querySelector('.aui-attachment-tile[aria-label$=" attachment"]'),
-			).not.toBeNull(),
-		);
+		await expect.element(page.getByTestId("chat-attachment-tile")).toBeVisible();
 
 		const shownWithAttachment = watchTranscriptFor(
 			"Read these",
